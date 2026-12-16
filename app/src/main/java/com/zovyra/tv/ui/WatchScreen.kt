@@ -90,6 +90,41 @@ fun WatchScreen(
     var downloading by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableStateOf(0f) }
 
+    var pendingDownload by remember { mutableStateOf(false) }
+
+    fun startDownload() {
+        streams.firstOrNull()?.let { candidate ->
+            downloading = true
+            downloadProgress = 0f
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                com.zovyra.tv.data.Library.download(
+                    context = context,
+                    workId = work.id,
+                    title = work.title,
+                    poster = work.poster,
+                    url = candidate.url,
+                    referer = candidate.referer
+                ) { row -> downloadProgress = row.progress }
+                downloading = false
+            }
+        }
+    }
+
+    val permission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted -> if (granted) startDownload() }
+    fun downloadWithPermission() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q ||
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.WRITE_EXTERNAL_STORAGE
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            startDownload()
+        } else {
+            permission.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        }
+    }
 
     fun playAt(i: Int) {
         val candidate = streams.getOrNull(i) ?: return
@@ -103,7 +138,14 @@ fun WatchScreen(
             .setUserAgent(Http.UA)
             .setAllowCrossProtocolRedirects(true)
             .setDefaultRequestProperties(headers)
-        val source = if (candidate.hls) {
+        val local = candidate.url.startsWith("content://") || candidate.url.startsWith("file://")
+        val source = if (local) {
+            // A downloaded film lives on the phone: read it through the
+            // platform, not through an HTTP client.
+            ProgressiveMediaSource.Factory(
+                androidx.media3.datasource.DefaultDataSource.Factory(context)
+            ).createMediaSource(MediaItem.fromUri(candidate.url))
+        } else if (candidate.hls) {
             HlsMediaSource.Factory(factory).createMediaSource(MediaItem.fromUri(candidate.url))
         } else {
             ProgressiveMediaSource.Factory(factory).createMediaSource(MediaItem.fromUri(candidate.url))
@@ -263,25 +305,7 @@ fun WatchScreen(
             onBack = onBack,
             onTogglePlay = { if (player.isPlaying) player.pause() else player.play() },
             onSkip = { delta -> player.seekTo((player.currentPosition + delta).coerceAtLeast(0L)) },
-            onDownload = {
-                streams.firstOrNull()?.let { candidate ->
-                    downloading = true
-                    downloadProgress = 0f
-                    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-                        com.zovyra.tv.data.Library.download(
-                            context = context,
-                            workId = work.id,
-                            title = work.title,
-                            poster = work.poster,
-                            url = candidate.url,
-                            referer = candidate.referer
-                        ) { row ->
-                            downloadProgress = row.progress
-                        }
-                        downloading = false
-                    }
-                }
-            },
+            onDownload = { downloadWithPermission() },
             onSettings = { showSettings = true },
             pinned = expanded,
             backdrop = backdrop,

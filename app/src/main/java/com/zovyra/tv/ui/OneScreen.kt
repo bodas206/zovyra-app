@@ -25,6 +25,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,6 +63,7 @@ fun OneScreen(
     onHistory: () -> Unit = {},
     onPickRecent: (String) -> Unit = {}
 ) {
+    var account by remember { mutableStateOf(false) }
     Box(
         Modifier
             .fillMaxSize()
@@ -115,12 +121,12 @@ fun OneScreen(
             // above the mark than below the field.
             Spacer(Modifier.height(28.dp))
 
-            SearchField(onSearch)
+            SearchField(onSearch, onAccount = { account = true })
             Spacer(Modifier.height(24.dp))
 
-            Row(horizontalArrangement = Arrangement.spacedBy(56.dp)) {
-                BareIcon(onDownloads) { tint -> DownloadGlyph(tint) }
-                BareIcon(onHistory) { tint -> ClockGlyph(tint) }
+            Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
+                LabelledIcon("تحميلاتي", onDownloads) { tint -> DownloadGlyph(tint) }
+                LabelledIcon("اتفرجت", onHistory) { tint -> ClockGlyph(tint) }
             }
 
             Spacer(Modifier.height(34.dp))
@@ -137,12 +143,14 @@ fun OneScreen(
             )
             Spacer(Modifier.height(14.dp))
         }
+
+        if (account) AccountSheet(onClose = { account = false })
     }
 }
 
-/** An empty field: no placeholder, and the glyph on the left. */
+/** The field: the search glyph at one end, the account entry point at the other. */
 @Composable
-private fun SearchField(onClick: () -> Unit) {
+private fun SearchField(onClick: () -> Unit, onAccount: () -> Unit) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
             Modifier
@@ -161,8 +169,76 @@ private fun SearchField(onClick: () -> Unit) {
                 tint = Zv.Muted,
                 modifier = Modifier.size(21.dp)
             )
+            Spacer(Modifier.size(10.dp))
+            Text(
+                "دوّر على فيلم أو مسلسل",
+                color = Zv.Muted.copy(alpha = 0.75f),
+                fontSize = 13.sp,
+                style = TextStyle(textDirection = TextDirection.Rtl)
+            )
+            Spacer(Modifier.weight(1f))
+            Box(
+                Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(17.dp))
+                    .background(Zv.Purple.copy(alpha = 0.16f))
+                    .clickable { onAccount() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("\u263A", color = Zv.Purple, fontSize = 16.sp)
+            }
         }
     }
+}
+
+/** An entry under the field: its glyph and its word together. */
+@Composable
+private fun LabelledIcon(label: String, onClick: () -> Unit, glyph: @Composable (Color) -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(16.dp))
+                .clickable { onClick() }
+                .padding(10.dp)
+        ) {
+            glyph(Zv.Purple)
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(label, color = Zv.Text.copy(alpha = 0.85f), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+/** What the account entry point opens: the truth about this install, no invented profile. */
+@Composable
+private fun AccountSheet(onClose: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var history by remember { mutableStateOf(0) }
+    var downloads by remember { mutableStateOf(0) }
+    var saved by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        history = com.zovyra.tv.data.Library.history(context).size
+        downloads = com.zovyra.tv.data.Library.downloads(context).size
+        saved = com.zovyra.tv.data.Library.savedIds(context).size
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onClose,
+        confirmButton = {
+            Text("تمام", color = Zv.Purple, modifier = Modifier.clickable { onClose() }.padding(8.dp))
+        },
+        title = { Text("حسابي", color = Zv.Text) },
+        text = {
+            Column {
+                Text("من غير تسجيل: كل حاجة على الجهاز", color = Zv.Muted, fontSize = 12.sp)
+                Spacer(Modifier.height(10.dp))
+                Text("اتفرجت على " + history + " حاجة", color = Zv.Text, fontSize = 13.sp)
+                Text("عندك " + downloads + " تحميل", color = Zv.Text, fontSize = 13.sp)
+                Text("في قائمتك " + saved + " حاجة", color = Zv.Text, fontSize = 13.sp)
+                Spacer(Modifier.height(10.dp))
+                Text("الإصدار " + com.zovyra.tv.BuildConfig.VERSION_NAME, color = Zv.Muted, fontSize = 11.sp)
+            }
+        },
+        containerColor = Zv.Surface
+    )
 }
 
 /** An action that is only its glyph: no word under it, no tile behind it. */

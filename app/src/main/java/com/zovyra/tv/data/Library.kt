@@ -148,6 +148,13 @@ object Library {
      * The row only says done when the bytes are on disk: a list entry for a file
      * that is not there would be worse than no list.
      */
+    /**
+     * Download into the phone's own Downloads folder, where a file manager can
+     * find it and it survives the app being uninstalled: MediaStore on Android
+     * 10 and up, the public Downloads directory with the storage permission
+     * below that. The row is on the list from the first byte, so what the
+     * downloads screen shows is what is really on disk.
+     */
     suspend fun download(
         context: Context,
         workId: String,
@@ -157,8 +164,11 @@ object Library {
         referer: String,
         onProgress: (Downloaded) -> Unit
     ): Downloaded? = withContext(Dispatchers.IO) {
-        val target = File(downloadDir(context), workId.hashCode().toString() + ".mp4")
-        var row = Downloaded(workId, title, poster, target.absolutePath, 0, 0, false)
+        val safeName = title.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().ifBlank { "zovyra" }
+        val fileName = safeName + "-" + workId.hashCode().toString().takeLast(6) + ".mp4"
+        var row = Downloaded(workId, title, poster, "", 0, 0, false)
+        var mediaUri: android.net.Uri? = null
+        var publicFile: java.io.File? = null
         try {
             val connection = (URL(Http.encodePath(url)).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 20_000
@@ -168,17 +178,42 @@ object Library {
                 if (referer.isNotBlank()) setRequestProperty("Referer", referer)
             }
             val total = connection.contentLengthLong.coerceAtLeast(0)
+            val resolver = context.contentResolver
+            val output: java.io.OutputStream
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                val values = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.Downloads.DISPLAY_NAME, fileName)
+                    put(android.provider.MediaStore.Downloads.MIME_TYPE, "video/mp4")
+                    put(android.provider.MediaStore.Downloads.IS_PENDING, 1)
+                }
+                val uri = resolver.insert(
+                    android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                    values
+                ) ?: throw java.io.IOException("no Downloads row")
+                mediaUri = uri
+                output = resolver.openOutputStream(uri) ?: throw java.io.IOException("no stream")
+                row = row.copy(path = uri.toString())
+            } else {
+                val dir = android.os.Environment.getExternalStoragePublicDirectory(
+                    android.os.Environment.DIRECTORY_DOWNLOADS
+                )
+                dir.mkdirs()
+                val file = java.io.File(dir, fileName)
+                publicFile = file
+                output = java.io.FileOutputStream(file)
+                row = row.copy(path = file.absolutePath)
+            }
             row = row.copy(totalBytes = total)
             writeDownloads(context, listOf(row) + downloads(context).filterNot { it.workId == workId })
             connection.inputStream.use { input ->
-                target.outputStream().use { output ->
+                output.use { sink ->
                     val buffer = ByteArray(64 * 1024)
                     var written = 0L
                     var lastWrite = 0L
                     while (true) {
                         val read = input.read(buffer)
                         if (read <= 0) break
-                        output.write(buffer, 0, read)
+                        sink.write(buffer, 0, read)
                         written += read
                         row = row.copy(bytes = written)
                         onProgress(row)
@@ -190,15 +225,24 @@ object Library {
                             )
                         }
                     }
+                    row = row.copy(bytes = written, totalBytes = if (total > 0) total else written)
                 }
             }
-            row = row.copy(done = true, bytes = target.length(), totalBytes = target.length())
-            val current = downloads(context).filterNot { it.workId == workId }
-            writeDownloads(context, listOf(row) + current)
+            mediaUri?.let { uri ->
+                val done = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.Downloads.IS_PENDING, 0)
+                }
+                resolver.update(uri, done, null, null)
+            }
+            row = row.copy(done = true)
+            writeDownloads(context, listOf(row) + downloads(context).filterNot { it.workId == workId })
             row
         } catch (t: Throwable) {
-            target.delete()
+            mediaUri?.let { uri -> runCatching { context.contentResolver.delete(uri, null, null) } }
+            publicFile?.delete()
+            writeDownloads(context, downloads(context).filterNot { it.workId == workId })
             null
         }
     }
+
 }

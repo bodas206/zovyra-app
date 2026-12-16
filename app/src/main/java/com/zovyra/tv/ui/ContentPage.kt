@@ -155,7 +155,10 @@ fun ContentPage(
                     }
                 }
                 Spacer(Modifier.size(10.dp))
-                IconAction("\u2935", "\u062A\u062D\u0645\u064A\u0644", onDownload)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IconAction("\u2935", "\u062A\u062D\u0645\u064A\u0644", onDownload)
+                    IconAction("\u2139", "\u0645\u0639\u0644\u0648\u0645\u0627\u062A", onSettings)
+                }
             }
 
             if (episodes.isNotEmpty()) {
@@ -233,14 +236,26 @@ fun ContentPage(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxSize()
-                            .blur(60.dp, edgeTreatment = BlurredEdgeTreatment.Unbounded)
-                            .alpha(0.85f)
+                            .blur(24.dp)
+                            .alpha(0.95f)
                     )
-                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
                 }
                 video()
 
                 val shown = !pinned || controls
+
+                Box(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(84.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Black.copy(alpha = 0.72f), Color.Transparent)
+                            )
+                        )
+                )
 
                 if (shown) Row(
                     Modifier.fillMaxWidth().padding(10.dp),
