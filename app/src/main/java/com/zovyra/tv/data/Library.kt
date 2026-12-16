@@ -169,10 +169,12 @@ object Library {
             }
             val total = connection.contentLengthLong.coerceAtLeast(0)
             row = row.copy(totalBytes = total)
+            writeDownloads(context, listOf(row) + downloads(context).filterNot { it.workId == workId })
             connection.inputStream.use { input ->
                 target.outputStream().use { output ->
                     val buffer = ByteArray(64 * 1024)
                     var written = 0L
+                    var lastWrite = 0L
                     while (true) {
                         val read = input.read(buffer)
                         if (read <= 0) break
@@ -180,6 +182,13 @@ object Library {
                         written += read
                         row = row.copy(bytes = written)
                         onProgress(row)
+                        if (written - lastWrite >= 4L * 1024 * 1024) {
+                            lastWrite = written
+                            writeDownloads(
+                                context,
+                                listOf(row) + downloads(context).filterNot { it.workId == workId }
+                            )
+                        }
                     }
                 }
             }

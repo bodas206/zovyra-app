@@ -77,6 +77,9 @@ jobs:
             adb install -r out/zovyra.apk
 
             # 1. Cold start: the one screen.
+            adb shell wm size 1080x2340
+            adb shell wm density 440
+            sleep 3
             adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity
             sleep 30
             adb exec-out screencap -p > screens/01-one-screen.png
@@ -99,8 +102,6 @@ jobs:
 
             # Player 2: the same work, pinned edge to edge under the status bar.
             adb shell am force-stop com.zovyra.beta
-            adb shell wm size 1080x2340
-            adb shell wm density 440
             adb shell am force-stop com.zovyra.beta
             adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e demo "love" --ez autoopen true --ez pinned true
             sleep 26
@@ -121,7 +122,11 @@ jobs:
             adb logcat -d > screens/logcat.txt || true
 
             # 4. Downloads and history, opened directly, with whatever the run
-            # has actually produced on the device.
+            # has actually produced on the device: open the picture, let the
+            # download begin, then look at the downloads screen.
+            adb shell am force-stop com.zovyra.beta
+            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e demo "love" --ez autoopen true --ez autodownload true
+            sleep 40
             adb shell am force-stop com.zovyra.beta
             adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e screen downloads
             sleep 8
