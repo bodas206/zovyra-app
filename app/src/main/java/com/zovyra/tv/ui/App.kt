@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
  * and no catalogue to browse; the search is the app.
  */
 @Composable
-fun App() {
+fun App(demoQuery: String? = null) {
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Work>>(emptyList()) }
@@ -90,6 +90,15 @@ fun App() {
         screen = when (screen) {
             is Screen.Watch -> Screen.Results
             else -> Screen.Home
+        }
+    }
+
+    // Driven from a test run: open the search state with a query already typed.
+    androidx.compose.runtime.LaunchedEffect(demoQuery) {
+        if (!demoQuery.isNullOrBlank()) {
+            query = demoQuery
+            screen = Screen.Results
+            runSearch(demoQuery)
         }
     }
 

@@ -19,7 +19,11 @@ class MainActivity : ComponentActivity() {
                     androidx.compose.ui.unit.LayoutDirection.Rtl
             ) {
                 ZovyraTheme {
-                    App()
+                    // A debug-only hook so an emulator run can drive the app
+                    // deterministically: am start -e demo "love". Release builds
+                    // ignore it because BuildConfig.DEBUG is false there.
+                    val demo = if (BuildConfig.DEBUG) intent?.getStringExtra("demo") else null
+                    App(demoQuery = demo)
                 }
             }
         }

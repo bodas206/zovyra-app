@@ -74,34 +74,35 @@ jobs:
             set -x
             mkdir -p screens
             adb install -r out/zovyra.apk
-            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity
-            # The first frame needs a real window and an input channel; without
-            # this wait the taps are dropped and the app looks untouched.
-            sleep 30
-            adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' > screens/focus-0.txt || true
-            adb exec-out screencap -p > screens/01-one-screen.png
             SIZE=$(adb shell wm size | tr -d '\r' | awk '{print $3}')
             W=${SIZE%x*}; H=${SIZE#*x}
             echo "device ${W}x${H}"
-            # The search field sits at 47% of the height on the one screen.
-            adb shell input tap $((W/2)) $((H*47/100))
+
+            # 1. Cold start: the one screen.
+            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity
+            sleep 30
+            adb exec-out screencap -p > screens/01-one-screen.png
+
+            # 2. The search state, driven by the debug hook so the run does not
+            # depend on touch coordinates: skeletons first, cards when they land.
+            adb shell am force-stop com.zovyra.beta
+            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e demo "love"
             sleep 6
-            adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' > screens/focus-1.txt || true
-            adb exec-out screencap -p > screens/02-search-empty.png
-            adb shell input text "love"
+            adb exec-out screencap -p > screens/02-search-loading.png
             sleep 25
-            adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' > screens/focus-2.txt || true
             adb exec-out screencap -p > screens/03-results.png
-            # First result card, a little under the field.
+
+            # 3. First card opens the player.
             adb shell input tap $((W/2)) $((H*30/100))
-            sleep 20
+            sleep 25
             adb exec-out screencap -p > screens/04-player.png
-            # Back must return to the results, not close the app.
+
+            # 4. Back returns to the results, then to the one screen.
             adb shell input keyevent KEYCODE_BACK
-            sleep 4
+            sleep 5
             adb exec-out screencap -p > screens/05-back-to-results.png
             adb shell input keyevent KEYCODE_BACK
-            sleep 4
+            sleep 5
             adb exec-out screencap -p > screens/06-back-to-one-screen.png
             adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' > screens/activity.txt || true
             adb logcat -d > screens/logcat.txt || true
