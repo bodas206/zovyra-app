@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  One source's media CDN serves a leaf certificate without its intermediate.
+  The intermediate is public, so it ships here and normal validation stays on:
+  nothing is disabled, and only that CDN gets the extra anchor.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config>
+        <domain includeSubdomains="true">dl365s.com</domain>
+        <trust-anchors>
+            <certificates src="@raw/akwam_intermediate" />
+            <certificates src="system" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>

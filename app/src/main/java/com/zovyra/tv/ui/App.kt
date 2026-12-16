@@ -1,0 +1,219 @@
+package com.zovyra.tv.ui
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import com.zovyra.tv.data.Catalog
+import com.zovyra.tv.data.EpisodeRef
+import com.zovyra.tv.data.StreamCandidate
+import com.zovyra.tv.data.Work
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/**
+ * The whole app: one screen, search, and the player. There is no home screen
+ * and no catalogue to browse; the search is the app.
+ */
+@Composable
+fun App() {
+    var screen by remember { mutableStateOf<Screen>(Screen.Home) }
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<Work>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    var recent by remember { mutableStateOf<List<String>>(emptyList()) }
+    var diagnostic by remember { mutableStateOf("") }
+    var posters by remember { mutableStateOf<Map<String, androidx.compose.ui.graphics.ImageBitmap>>(emptyMap()) }
+    val scope = rememberCoroutineScope()
+    var searchJob by remember { mutableStateOf<Job?>(null) }
+
+    fun runSearch(text: String) {
+        searchJob?.cancel()
+        if (text.isBlank()) {
+            results = emptyList()
+            loading = false
+            return
+        }
+        loading = true
+        searchJob = scope.launch {
+            delay(350)
+            val outcome = try {
+                Catalog.search(text)
+            } catch (t: Throwable) {
+                Catalog.Outcome(emptyList(), emptyList(), listOf(t.javaClass.simpleName + ": " + t.message))
+            }
+            results = outcome.works
+            diagnostic = (outcome.perSource + outcome.errors).joinToString(" · ")
+            loading = false
+            if (outcome.works.isNotEmpty()) recent = (listOf(text) + recent).distinct().take(6)
+            posters = emptyMap()
+            outcome.works.mapNotNull { it.poster.takeIf { url -> url.isNotBlank() } }
+                .distinct().take(24).forEach { url ->
+                    launch {
+                        Posters.load(url)?.let { bitmap ->
+                            posters = posters + (url to bitmap)
+                        }
+                    }
+                }
+        }
+    }
+
+    fun open(work: Work) {
+        loading = true
+        scope.launch {
+            val allEpisodes = runCatching { Catalog.episodes(work) }.getOrDefault(emptyList())
+            val display = displayEpisodes(allEpisodes)
+            val streams = try {
+                if (work.kind == Work.Kind.SERIES && allEpisodes.isNotEmpty()) {
+                    Catalog.streamsFor(work, allEpisodes.filter { it.number == display.first().number })
+                } else {
+                    Catalog.streams(work)
+                }
+            } catch (t: Throwable) {
+                Catalog.Streams(emptyList(), listOf(t.javaClass.simpleName + ": " + t.message))
+            }
+            loading = false
+            diagnostic = streams.errors.joinToString(" · ")
+            screen = Screen.Watch(work, streams.candidates, display, allEpisodes, 0)
+        }
+    }
+
+    when (val current = screen) {
+        is Screen.Home -> OneScreen(
+            recentSearches = recent,
+            onSearch = {
+                query = ""
+                results = emptyList()
+                screen = Screen.Results
+            },
+            onDownloads = {},
+            onHistory = {},
+            onPickRecent = { picked ->
+                query = picked
+                screen = Screen.Results
+                runSearch(picked)
+            }
+        )
+
+        is Screen.Results -> SearchScreen(
+            query = query,
+            results = results.map { work ->
+                com.zovyra.tv.ui.Work(
+                    title = work.title,
+                    fact = work.year.ifBlank { if (work.kind == Work.Kind.SERIES) "مسلسل" else "" },
+                    poster = posters[work.poster]
+                )
+            },
+            onBack = { screen = Screen.Home },
+            onOpen = { row ->
+                results.firstOrNull { it.title == row.title }?.let { open(it) }
+            },
+            onQueryChange = { text ->
+                query = text
+                runSearch(text)
+            },
+            loading = loading,
+            focus = true,
+            diagnostic = diagnostic
+        )
+
+        is Screen.Watch -> WatchScreen(
+            work = current.work,
+            streams = current.streams,
+            episodes = current.episodes,
+            startEpisode = current.startIndex,
+            diagnostic = diagnostic,
+            onBack = { screen = Screen.Results },
+            onSelectEpisode = { episode ->
+                loading = true
+                scope.launch {
+                    val streams = try {
+                        Catalog.streamsFor(
+                            current.work,
+                            current.allEpisodes.filter { it.number == episode.number }
+                        )
+                    } catch (t: Throwable) {
+                        Catalog.Streams(emptyList(), listOf(t.javaClass.simpleName + ": " + t.message))
+                    }
+                    loading = false
+                    diagnostic = streams.errors.joinToString(" · ")
+                    val at = current.episodes.indexOfFirst { it.number == episode.number }
+                    screen = Screen.Watch(
+                        current.work,
+                        streams.candidates,
+                        current.episodes,
+                        current.allEpisodes,
+                        at.coerceAtLeast(0)
+                    )
+                }
+            },
+            onNeedsStreams = {},
+            onRetry = {
+                loading = true
+                scope.launch {
+                    val streams = try {
+                        if (current.work.kind == Work.Kind.SERIES && current.allEpisodes.isNotEmpty()) {
+                            val number = current.episodes.getOrNull(current.startIndex)?.number
+                            Catalog.streamsFor(
+                                current.work,
+                                current.allEpisodes.filter { it.number == number }
+                            )
+                        } else Catalog.streams(current.work)
+                    } catch (t: Throwable) {
+                        Catalog.Streams(emptyList(), listOf(t.javaClass.simpleName + ": " + t.message))
+                    }
+                    loading = false
+                    diagnostic = streams.errors.joinToString(" · ")
+                    screen = Screen.Watch(
+                        current.work,
+                        streams.candidates,
+                        current.episodes,
+                        current.allEpisodes,
+                        current.startIndex
+                    )
+                }
+            }
+        )
+    }
+}
+
+/** One strip entry per episode number, in order. */
+private fun displayEpisodes(refs: List<EpisodeRef>): List<EpisodeRef> =
+    refs.groupBy { it.number }.toSortedMap().map { it.value.first() }
+
+private fun episodeWork(work: Work, episode: EpisodeRef): Work = Work(
+    id = episode.url,
+    title = work.title,
+    year = work.year,
+    kind = Work.Kind.SERIES,
+    poster = work.poster,
+    pageUrl = episode.url,
+    rows = listOf(
+        com.zovyra.tv.data.TitleRow(
+            title = work.title,
+            url = episode.url,
+            source = episode.source,
+            kind = Work.Kind.SERIES,
+            year = work.year
+        )
+    )
+)
+
+sealed interface Screen {
+    data object Home : Screen
+    data object Results : Screen
+    data class Watch(
+        val work: Work,
+        val streams: List<StreamCandidate>,
+        /** One row per episode number, for the strip. */
+        val episodes: List<EpisodeRef>,
+        /** Every source's entry for every episode: the fallback behind the strip. */
+        val allEpisodes: List<EpisodeRef>,
+        val startIndex: Int
+    ) : Screen
+}

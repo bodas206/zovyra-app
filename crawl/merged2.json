@@ -1,0 +1,6 @@
+{
+ "rows": 29575,
+ "distinct_keys": 27499,
+ "cross_source_keys": 6,
+ "cross_pairs": 6
+}

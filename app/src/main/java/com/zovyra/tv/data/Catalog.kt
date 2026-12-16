@@ -1,0 +1,143 @@
+package com.zovyra.tv.data
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+
+/**
+ * Every source behind one door.
+ *
+ * Search asks all of them at once and hands back works, never rows: two sources
+ * carrying the same film produce one result. The streams and episodes behind
+ * that result are collected from every source's row for it, so a gap on one
+ * source is filled by another.
+ */
+object Catalog {
+
+    private val providers: List<Provider> = listOf(MySeedProvider(), AkwamProvider(), DramaCafeProvider())
+
+    private fun providerOf(id: String): Provider? = providers.firstOrNull { it.id == id }
+
+    /** What a search produced, and what each source said when it did not. */
+    data class Outcome(
+        val works: List<Work>,
+        val perSource: List<String> = emptyList(),
+        val errors: List<String> = emptyList()
+    )
+
+    suspend fun search(query: String): Outcome = withContext(Dispatchers.IO) {
+        val results = coroutineScope {
+            providers.mapIndexed { index, provider ->
+                async {
+                    val label = ('A' + index)
+                    try {
+                        val rows = provider.search(query)
+                        Triple(label, rows, null as String?)
+                    } catch (t: Throwable) {
+                        Triple(label, emptyList<TitleRow>(), "$label ${t::class.java.simpleName}: ${t.message}")
+                    }
+                }
+            }.awaitAll()
+        }
+        val rows = results.flatMap { it.second }
+        val perSource = results.map { "${it.first}:${it.second.size}" }
+        val errors = results.mapNotNull { it.third }
+        Outcome(
+            works = WorkIndex.build(rows).works
+                .sortedByDescending { work -> work.rows.map { it.source }.distinct().size },
+            perSource = perSource,
+            errors = errors
+        )
+    }
+
+    /** Every playable rendition for one work, best quality first. */
+    data class Streams(
+        val candidates: List<StreamCandidate> = emptyList(),
+        val errors: List<String> = emptyList()
+    )
+
+    suspend fun streams(work: Work): Streams = withContext(Dispatchers.IO) {
+        val results = work.rows.map { row ->
+            async {
+                val provider = providerOf(row.source) ?: return@async (emptyList<StreamCandidate>() to null as String?)
+                val page = Work(
+                    id = row.url,
+                    title = work.title,
+                    year = work.year,
+                    kind = work.kind,
+                    poster = work.poster,
+                    pageUrl = row.url
+                )
+                try {
+                    provider.streams(page) to null
+                } catch (t: Throwable) {
+                    emptyList<StreamCandidate>() to "${t::class.java.simpleName}: ${t.message}"
+                }
+            }
+        }.awaitAll()
+        val candidates = results.flatMap { it.first }
+        Streams(candidates
+            .distinctBy { it.url }
+            .sortedWith(
+                compareByDescending<StreamCandidate> { heightOf(it.quality) }
+                    .thenBy { if (it.hls) 1 else 0 }
+            ), results.mapNotNull { it.second })
+    }
+
+    /** Every episode of a series, oldest first, one entry per episode number. */
+    suspend fun episodes(work: Work): List<EpisodeRef> = withContext(Dispatchers.IO) {
+        val rows = work.rows.filter { it.kind == Work.Kind.SERIES }.ifEmpty { work.rows }
+        rows.map { row ->
+            async {
+                val provider = providerOf(row.source) ?: return@async emptyList()
+                val page = Work(id = row.url, title = work.title, kind = work.kind, pageUrl = row.url)
+                runCatching { provider.episodes(page) }.getOrDefault(emptyList())
+            }
+        }.awaitAll().flatten()
+            .filter { it.number > 0 }
+            .sortedWith(compareBy({ it.number }, { it.source }))
+    }
+
+    /**
+     * Every rendition of one episode across every source, best first. This is
+     * what makes a failed source invisible: the next entry is the same episode
+     * from somewhere else.
+     */
+    suspend fun streamsFor(work: Work, refs: List<EpisodeRef>): Streams = withContext(Dispatchers.IO) {
+        val results = refs.map { ref ->
+            async {
+                val provider = providerOf(ref.source) ?: return@async (emptyList<StreamCandidate>() to null as String?)
+                val page = Work(
+                    id = ref.url,
+                    title = work.title,
+                    year = work.year,
+                    kind = Work.Kind.SERIES,
+                    poster = work.poster,
+                    pageUrl = ref.url
+                )
+                try {
+                    provider.streams(page) to null
+                } catch (t: Throwable) {
+                    emptyList<StreamCandidate>() to "${t::class.java.simpleName}: ${t.message}"
+                }
+            }
+        }.awaitAll()
+        Streams(
+            candidates = results.flatMap { it.first }.distinctBy { it.url }
+                .sortedWith(
+                    compareByDescending<StreamCandidate> { heightOf(it.quality) }
+                        .thenBy { if (it.hls) 1 else 0 }
+                ),
+            errors = results.mapNotNull { it.second }
+        )
+    }
+
+    /** The quality a label states, in lines. A cam or telesync label counts low. */
+    fun heightOf(label: String): Int {
+        val lowered = label.lowercase()
+        if (lowered.contains("cam") || lowered.contains("ts") || lowered.contains("telesync")) return 1
+        return Regex("""(\d{3,4})""").find(label)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+    }
+}

@@ -1,0 +1,38 @@
+{
+ "akwam.ss/movies": {
+  "last_page": 378,
+  "per_page": 30,
+  "on_last": 9,
+  "total": 11319
+ },
+ "akwam.ss/series": {
+  "last_page": 240,
+  "per_page": 24,
+  "on_last": 8,
+  "total": 5744
+ },
+ "akwam.ss/shows": {
+  "last_page": 131,
+  "per_page": 24,
+  "on_last": 2,
+  "total": 3122
+ },
+ "myseed.sbs/movies": {
+  "last_page": 556,
+  "per_page": 20,
+  "note": "confirmed last page, not a cap"
+ },
+ "dramacafe.co/moslslat": {
+  "last_page": 3195,
+  "per_page": 24,
+  "note": "confirmed last page, not a cap"
+ },
+ "dramacafe.co/movies": {
+  "last_page": 436,
+  "per_page": 24,
+  "note": "confirmed last page, not a cap"
+ },
+ "akwam total": {
+  "total": 20185
+ }
+}

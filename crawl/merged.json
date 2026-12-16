@@ -1,0 +1,11 @@
+{
+ "per_source": {
+  "akwam": 9395,
+  "myseed": 1923,
+  "dramacafe": 552
+ },
+ "total_rows": 11869,
+ "distinct": 11258,
+ "collapsed": 611,
+ "cross_source": 0
+}
