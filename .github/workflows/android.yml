@@ -92,9 +92,16 @@ jobs:
             # 3. The resolver logs the URL it produced. Feed that exact URL back
             # into the player through the CI entry point: no taps, no keyboard,
             # no coordinates.
-            adb logcat -d > screens/logcat-search.txt || true
-            URL_LINE=$(grep -m1 'ZovyraCI: stream_url=' screens/logcat-search.txt | sed 's/.*stream_url=//' | tr -d '\r' || true)
-            REF_LINE=$(grep -m1 'ZovyraCI: stream_referer=' screens/logcat-search.txt | sed 's/.*stream_referer=//' | tr -d '\r' || true)
+            # The resolver may need longer than the fixed wait on a slow
+            # emulator, so poll for its line instead of assuming.
+            URL_LINE=""
+            for i in $(seq 1 15); do
+              adb logcat -d > screens/logcat-search.txt || true
+              URL_LINE=$(grep -m1 'ZovyraCI: stream_url=' screens/logcat-search.txt | sed 's/.*stream_url=//' | tr -d '\r' || true)
+              REF_LINE=$(grep -m1 'ZovyraCI: stream_referer=' screens/logcat-search.txt | sed 's/.*stream_referer=//' | tr -d '\r' || true)
+              if [ -n "$URL_LINE" ]; then break; fi
+              sleep 6
+            done
             echo "resolved url: [$URL_LINE] referer: [$REF_LINE]"
             if [ -z "$URL_LINE" ]; then echo "the resolver produced no stream"; exit 1; fi
             adb shell am force-stop com.zovyra.beta
