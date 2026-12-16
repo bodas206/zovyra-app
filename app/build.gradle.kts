@@ -53,8 +53,20 @@ android {
         }
     }
 
+    buildFeatures {
+        buildConfig = true
+    }
+
     buildTypes {
         debug {
+            // The source-count diagnostic line exists only in the build CI uses
+            // to prove things: off by default, so it is never in a build that
+            // reaches a phone.
+            buildConfigField(
+                "boolean",
+                "CI_DIAGNOSTICS",
+                if (project.hasProperty("ciDiagnostics")) "true" else "false"
+            )
             // A build that goes to a phone is never a debuggable one: Android
             // shows its "this is a debuggable app" dialog over the app.
             isDebuggable = false

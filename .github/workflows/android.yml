@@ -33,7 +33,7 @@ jobs:
           echo "ANDROID_HOME=$ANDROID_HOME"; ls "$ANDROID_HOME/build-tools" || true
 
       - name: Assemble
-        run: gradle :app:assembleDebug --no-daemon
+        run: gradle :app:assembleDebug --no-daemon -PciDiagnostics=true
 
       - name: Sign with our key when the secret is present
         env:

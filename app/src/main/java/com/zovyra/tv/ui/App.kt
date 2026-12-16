@@ -140,7 +140,7 @@ fun App(demoQuery: String? = null) {
             // A driven run must not open the keyboard: it covers the cards the
             // next step has to tap.
             focus = demoQuery.isNullOrBlank(),
-            diagnostic = diagnostic
+            diagnostic = if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) diagnostic else ""
         )
 
         is Screen.Watch -> WatchScreen(

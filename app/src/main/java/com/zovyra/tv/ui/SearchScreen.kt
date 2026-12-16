@@ -37,12 +37,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -63,6 +65,7 @@ val LocalWorkPoster = androidx.compose.runtime.staticCompositionLocalOf<ImageBit
  * Search results. A result is only here because its title carried every word
  * that was typed; when nothing qualifies the screen says so and stops.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(
     query: String,
@@ -143,35 +146,11 @@ fun SearchScreen(
                 }
             }
 
-            if (diagnostic.isNotBlank()) {
-                androidx.compose.foundation.layout.Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "إعادة المحاولة",
-                        color = Zv.Purple,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { onRetry() }
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-                Text(
-                    diagnostic,
-                    color = Zv.Muted.copy(alpha = 0.8f),
-                    fontSize = 10.sp,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-                    style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr)
-                )
-            }
-
+            androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+                isRefreshing = loading && results.isNotEmpty(),
+                onRefresh = { onRetry() },
+                modifier = Modifier.fillMaxSize()
+            ) {
             if (loading && results.isEmpty()) {
                 // Skeletons in the shape of the real cards: the screen is never
                 // an empty hole and never a spinner.
@@ -202,25 +181,32 @@ fun SearchScreen(
                     }
                 }
             }
+            }
         }
     }
 }
 
-/** A card where the artwork is the thing, and the title belongs to it. */
+/**
+ * A card where the artwork is the thing, and the title belongs to it.
+ *
+ * A work with no artwork is never dropped and never a hole: the card gets a
+ * designed cover in the brand gradient with its own title on it, in the same
+ * shape and corner radius as a real poster, so the grid stays even.
+ */
 @Composable
 private fun WorkCard(work: Work, onOpen: (Work) -> Unit, showFact: Boolean) {
     val poster = work.poster ?: LocalWorkPoster.current
     Column(
         Modifier
             .clip(RoundedCornerShape(18.dp))
-            .clickable { onOpen(work) }
+            .clickable { onOpen(work) },
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(0.7f)
-                .clip(RoundedCornerShape(18.dp))
-                .background(if (poster == null) Zv.Purple.copy(alpha = 0.20f) else Zv.Surface),
+                .clip(RoundedCornerShape(18.dp)),
             contentAlignment = Alignment.Center
         ) {
             if (poster != null) {
@@ -231,12 +217,7 @@ private fun WorkCard(work: Work, onOpen: (Work) -> Unit, showFact: Boolean) {
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
-                Text(
-                    work.title.trim().take(1),
-                    color = Zv.Text,
-                    fontSize = 40.sp,
-                    fontWeight = FontWeight.Black
-                )
+                GeneratedCover(work.title, work.fact)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -245,12 +226,55 @@ private fun WorkCard(work: Work, onOpen: (Work) -> Unit, showFact: Boolean) {
             color = Zv.Text,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
             maxLines = 2,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
         )
         if (showFact && work.fact.isNotBlank()) {
-            Spacer(Modifier.height(2.dp))
-            Text(work.fact, color = Zv.Muted, fontSize = 11.sp)
+            Spacer(Modifier.height(3.dp))
+            Text(
+                work.fact,
+                color = Zv.Muted,
+                fontSize = 11.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+/** The cover for a work nobody gave us artwork for: brand gradient, own title. */
+@Composable
+private fun GeneratedCover(title: String, fact: String) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(
+                Brush.linearGradient(
+                    listOf(Zv.Purple.copy(alpha = 0.55f), Zv.Deep.copy(alpha = 0.35f), Zv.Surface)
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            Modifier.padding(horizontal = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                title,
+                color = Zv.Text,
+                fontSize = if (title.length > 40) 12.sp else 15.sp,
+                fontWeight = FontWeight.Black,
+                textAlign = TextAlign.Center,
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (fact.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(fact, color = Zv.Text.copy(alpha = 0.75f), fontSize = 10.sp, textAlign = TextAlign.Center)
+            }
         }
     }
 }
