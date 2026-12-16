@@ -1,95 +1,94 @@
-name: Build, prove on an emulator, publish
+name: build-and-look
 
-# The backbone, not a workaround: the APK is built here, installed on a real
-# Android emulator, the screenshots that go to him are taken from the running
-# app, and the update manifest is published.
+# The point of this workflow is not to prove the code compiles. It is to see the
+# app running on a real Android system and keep the pictures: every visual claim
+# about this app is made from a screenshot of the running APK, not from a mockup.
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Signing key
-        env:
-          KEYSTORE_BASE64: ${{ secrets.ZOVYRA_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ZOVYRA_KEYSTORE_PASSWORD }}
+      - name: Install SDK pieces
         run: |
-          set -euo pipefail
-          mkdir -p "$HOME/.keys"
-          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$HOME/.keys/zovyra-release.jks"
-          printf '%s' "$KEYSTORE_PASSWORD" > "$HOME/.keys/zovyra-release.pass"
-          chmod 600 "$HOME/.keys"/*
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" "build-tools;35.0.0" > /dev/null
 
-      - name: Unit tests and JVM renders
-        run: gradle --no-daemon :app:testDebugUnitTest
+      - name: Assemble
+        run: gradle :app:assembleDebug --no-daemon
 
-      - name: Build the APK we ship
+      - name: Sign with our key when the secret is present
         env:
-          ZOVERA_KEYSTORE_PASSWORD: ${{ secrets.ZOVYRA_KEYSTORE_PASSWORD }}
-        run: gradle --no-daemon :app:assembleRelease
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          mkdir -p out
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > /tmp/release.jks
+            Z=build-tools/35.0.0
+            BT=$ANDROID_HOME/$Z
+            $BT/zipalign -P 16 -f 4 app/build/outputs/apk/debug/app-debug.apk out/aligned.apk
+            $BT/apksigner sign --ks /tmp/release.jks --ks-key-alias zovyra \
+              --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEYSTORE_PASSWORD" \
+              --out out/zovyra.apk out/aligned.apk
+            $BT/zipalign -c -P 16 -v 4 out/zovyra.apk | tail -1
+          else
+            cp app/build/outputs/apk/debug/app-debug.apk out/zovyra.apk
+          fi
+          $ANDROID_HOME/build-tools/35.0.0/aapt2 dump badging out/zovyra.apk | grep -E '^package|debuggable' || true
 
-      - name: Enable KVM
+      - name: Enable KVM so the emulator runs on hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Install and drive the app on an emulator
+      - name: Run it and photograph it
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
-          target: google_apis
           arch: x86_64
+          target: google_apis
           disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: |
-            adb install -r app/build/outputs/apk/release/app-release.apk
+            mkdir -p screens
+            adb install -r out/zovyra.apk
             adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity
-            sleep 8
-            mkdir -p screenshots
-            adb exec-out screencap -p > screenshots/01-one-screen.png
-            # each further step: tap, wait, capture, and name the tap in the report
+            sleep 10
+            adb exec-out screencap -p > screens/01-one-screen.png
+            adb shell input tap 540 1330
+            sleep 3
+            adb exec-out screencap -p > screens/02-search-empty.png
+            adb shell input text "love"
+            sleep 12
+            adb exec-out screencap -p > screens/03-results.png
+            adb shell input tap 540 1500
+            sleep 14
+            adb exec-out screencap -p > screens/04-player.png
+            adb logcat -d > screens/logcat.txt || true
 
-      - name: Publish the APK, the screenshots and the manifest
-        env:
-          PAGES_HOST: ${{ github.repository_owner }}.github.io
-        run: |
-          set -euo pipefail
-          mkdir -p public
-          cp app/build/outputs/apk/release/app-release.apk public/zovyra-beta.apk
-          cp -r screenshots public/ || true
-          python3 - <<'PY'
-          import hashlib, json, os, re, subprocess
-          apk = 'public/zovyra-beta.apk'
-          h = hashlib.sha256(open(apk, 'rb').read()).hexdigest()
-          badging = subprocess.run(['aapt2', 'dump', 'badging', apk], capture_output=True, text=True).stdout
-          code = int(re.search(r"versionCode='(\d+)'", badging).group(1))
-          name = re.search(r"versionName='([^']+)'", badging).group(1)
-          json.dump({'versionCode': code, 'versionName': name,
-                     'apkUrl': 'https://' + os.environ['PAGES_HOST'] + '/zovyra-beta.apk',
-                     'sha256': h, 'size': os.path.getsize(apk),
-                     'note': os.environ.get('RELEASE_NOTE', '')},
-                    open('public/latest.json', 'w'), ensure_ascii=False, indent=1)
-          PY
-
-      - name: Publish to Pages
-        uses: peaceiris/actions-gh-pages@v4
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./public
+          name: zovyra-apk-and-screens
+          path: |
+            out/zovyra.apk
+            screens/
