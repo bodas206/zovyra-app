@@ -77,6 +77,7 @@ fun ContentPage(
     onSkip: (Long) -> Unit,
     onDownload: () -> Unit,
     onSettings: () -> Unit,
+    onMinimize: () -> Unit = {},
     buffered: Float = 0f,
     pinned: Boolean = false,
     backdrop: ImageBitmap? = null,
@@ -98,9 +99,9 @@ fun ContentPage(
     // the three controls up, a second tap (or four quiet seconds) takes them
     // away again.
     var controls by remember { mutableStateOf(true) }
-    LaunchedEffect(pinned, controls) {
-        if (pinned && controls) {
-            kotlinx.coroutines.delay(4_000)
+    LaunchedEffect(playing, controls) {
+        if (playing && controls) {
+            kotlinx.coroutines.delay(2_000)
             controls = false
         }
     }
@@ -161,17 +162,40 @@ fun ContentPage(
                         color = Color.White.copy(alpha = 0.94f),
                         fontSize = 22.sp,
                         modifier = Modifier
-                            .clickable { onBack() }
+                            .clickable { onMinimize() }
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     )
-                    Spacer(Modifier.weight(1f))
+                    Text(
+                        title,
+                        color = Color.White.copy(alpha = 0.9f),
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
+                    )
+                    Text(
+                        "\u2699",
+                        color = Color.White.copy(alpha = 0.94f),
+                        fontSize = 16.sp,
+                        modifier = Modifier
+                            .clickable { onSettings() }
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+                if (shown) Row(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 8.dp, bottom = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
                         "\u2935",
                         color = Color.White.copy(alpha = 0.94f),
-                        fontSize = 17.sp,
+                        fontSize = 16.sp,
                         modifier = Modifier
                             .clickable { onDownload() }
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
                     )
                     Text(
                         "\u2921",
@@ -179,44 +203,42 @@ fun ContentPage(
                         fontSize = 15.sp,
                         modifier = Modifier
                             .clickable { onExpand() }
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
                     )
+                }
+                if (!pinned && shown) Box(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 8.dp, bottom = 10.dp)
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(Color.Black.copy(alpha = 0.45f))
+                        .clickable { onExpand() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("\u2921", color = Color.White, fontSize = 15.sp)
                 }
                 if (shown) Box(
                     Modifier.align(Alignment.Center),
                     contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        Modifier
-                            .size(52.dp)
-                            .clip(RoundedCornerShape(26.dp))
-                            .background(Zv.Purple)
-                            .clickable { onTogglePlay() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(if (playing) "\u275A\u275A" else "\u25B6", color = Color.White, fontSize = 18.sp)
-                    }
+                    Text(
+                        if (playing) "\u275A\u275A" else "\u25B6",
+                        color = Color.White,
+                        fontSize = 30.sp,
+                        modifier = Modifier
+                            .clickable { onTogglePlay() }
+                            .padding(horizontal = 18.dp, vertical = 10.dp)
+                    )
                 }
-                Column(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                ) {
-                    Scrub(progress = progress, buffered = buffered, height = 4.dp)
-                    if (shown) {
-                        Spacer(Modifier.height(4.dp))
-                        androidx.compose.runtime.CompositionLocalProvider(
-                            androidx.compose.ui.platform.LocalLayoutDirection provides
-                                androidx.compose.ui.unit.LayoutDirection.Ltr
-                        ) {
-                            Row(Modifier.fillMaxWidth()) {
-                                Text(elapsed, color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp)
-                                Spacer(Modifier.weight(1f))
-                                Text(total, color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp)
-                            }
-                        }
-                    }
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                    PlayerScrub(
+                        progress = progress,
+                        elapsed = elapsed,
+                        total = total,
+                        paused = !playing,
+                        showTimes = shown
+                    )
                 }
             }
         }
@@ -286,10 +308,7 @@ fun ContentPage(
                     }
                 }
                 Spacer(Modifier.size(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    IconAction("\u2935", "\u062A\u062D\u0645\u064A\u0644", onDownload)
-                    IconAction("\u2139", "\u0645\u0639\u0644\u0648\u0645\u0627\u062A", onSettings)
-                }
+                IconAction("\u2935", "\u062A\u062D\u0645\u064A\u0644", onDownload)
             }
 
             if (episodes.isNotEmpty()) {
@@ -473,34 +492,14 @@ fun ContentPage(
                     }
                 }
 
-                Column(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = if (pinned && !controls) 0.dp else 12.dp,
-                            vertical = if (pinned && !controls) 0.dp else 8.dp
-                        )
-                ) {
-                    Scrub(
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                    PlayerScrub(
                         progress = progress,
-                        buffered = buffered,
-                        height = if (pinned && !controls) 2.dp else 4.dp,
-                        faint = pinned && !controls
+                        elapsed = elapsed,
+                        total = total,
+                        paused = !playing,
+                        showTimes = shown
                     )
-                    if (shown) {
-                    Spacer(Modifier.height(4.dp))
-                    androidx.compose.runtime.CompositionLocalProvider(
-                        androidx.compose.ui.platform.LocalLayoutDirection provides
-                            androidx.compose.ui.unit.LayoutDirection.Ltr
-                    ) {
-                        Row(Modifier.fillMaxWidth()) {
-                            Text(elapsed, color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp)
-                            Spacer(Modifier.weight(1f))
-                            Text(total, color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp)
-                        }
-                    }
-                    }
                 }
 
                 }
@@ -514,25 +513,50 @@ fun ContentPage(
  * three: the played part in the accent, what the player has buffered ahead of
  * it in the deep accent, the rest quiet.
  */
+/**
+ * The scrubber is part of the picture, not a widget floating over it: it sits on
+ * the very bottom edge, runs the full width, and has no track of its own. Only
+ * the watched part is coloured. The times sit beside it, small and close.
+ */
 @Composable
-fun Scrub(progress: Float, buffered: Float, height: Dp = 4.dp, faint: Boolean = false) {
-    val played = progress.coerceIn(0f, 1f)
-    val loaded = buffered.coerceIn(played, 1f)
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(height)
-            .clip(RoundedCornerShape(height / 2))
-            .background(Color.White.copy(alpha = if (faint) 0.10f else 0.16f))
-    ) {
+fun PlayerScrub(
+    progress: Float,
+    elapsed: String,
+    total: String,
+    paused: Boolean,
+    showTimes: Boolean
+) {
+    val thin = !showTimes
+    Column(Modifier.fillMaxWidth()) {
         Box(
-            Modifier.fillMaxWidth(loaded).height(height)
-                .background(Zv.Deep.copy(alpha = if (faint) 0.35f else 1f))
-        )
-        Box(
-            Modifier.fillMaxWidth(played).height(height)
-                .background(Zv.Purple.copy(alpha = if (faint) 0.55f else 1f))
-        )
+            Modifier
+                .fillMaxWidth()
+                .height(if (thin) 2.dp else 3.dp)
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(progress.coerceIn(0f, 1f))
+                    .height(if (thin) 2.dp else 3.dp)
+                    .background(Zv.Purple.copy(alpha = if (thin) 0.55f else 1f))
+            )
+        }
+        if (showTimes) {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalLayoutDirection provides
+                    androidx.compose.ui.unit.LayoutDirection.Ltr
+            ) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 10.dp, end = 10.dp, top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(elapsed, color = Color.White.copy(alpha = 0.9f), fontSize = 10.sp)
+                    Text("/", color = Color.White.copy(alpha = 0.55f), fontSize = 10.sp)
+                    Text(total, color = Color.White.copy(alpha = 0.75f), fontSize = 10.sp)
+                }
+            }
+        }
     }
 }
 

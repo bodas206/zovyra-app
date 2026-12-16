@@ -348,6 +348,7 @@ fun WatchScreen(
                 context.startActivity(android.content.Intent.createChooser(send, "مشاركة"))
             },
             onViewDownloads = onViewDownloads,
+            onMinimize = onBack,
             onExpand = { expanded = !expanded },
             video = {
                 if (streams.isEmpty()) {
