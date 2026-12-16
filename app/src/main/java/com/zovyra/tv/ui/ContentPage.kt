@@ -126,7 +126,15 @@ fun ContentPage(
                             ),
                             filterQuality = androidx.compose.ui.graphics.FilterQuality.Low
                         )
-                        drawRect(Color.Black.copy(alpha = 0.78f))
+                        drawRect(Color.Black.copy(alpha = 0.62f))
+                        drawRect(
+                            Brush.verticalGradient(
+                                0f to Color.Black,
+                                0.34f to Color.Transparent,
+                                0.66f to Color.Transparent,
+                                1f to Color.Black
+                            )
+                        )
                     }
                 }
         ) {
@@ -149,17 +157,6 @@ fun ContentPage(
                 video()
 
                 val shown = controls
-                Box(
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .height(84.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.Black.copy(alpha = 0.72f), Color.Transparent)
-                            )
-                        )
-                )
                 val tall = pageTall
                 if (shown) Row(
                     Modifier.fillMaxWidth().padding(10.dp),
@@ -311,9 +308,9 @@ fun ContentPage(
                     )
                     drawRect(
                         Brush.verticalGradient(
-                            0f to Color.Black.copy(alpha = 0.30f),
-                            0.18f to Color.Black.copy(alpha = 0.45f),
-                            0.52f to Zv.Night,
+                            0f to Color.Black.copy(alpha = 0.28f),
+                            0.16f to Color.Black.copy(alpha = 0.42f),
+                            0.44f to Zv.Night,
                             1f to Zv.Night
                         )
                     )
@@ -497,17 +494,6 @@ fun ContentPage(
 
                 val shown = !pinned || controls
 
-                Box(
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .height(84.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.Black.copy(alpha = 0.72f), Color.Transparent)
-                            )
-                        )
-                )
 
                 if (shown) Row(
                     Modifier.fillMaxWidth().padding(10.dp),
