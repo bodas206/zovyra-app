@@ -22,7 +22,13 @@ class MainActivity : ComponentActivity() {
                     // A debug-only hook so an emulator run can drive the app
                     // deterministically: am start -e demo "love". Release builds
                     // ignore it because BuildConfig.DEBUG is false there.
-                    val demo = if (BuildConfig.DEBUG) intent?.getStringExtra("demo") else null
+                    // Gated on the app actually being debuggable, not on
+                    // BuildConfig.DEBUG: our debug build type sets debuggable
+                    // false so the phone never shows the "debuggable app" dialog,
+                    // which also turns BuildConfig.DEBUG off.
+                    val debuggable = (applicationInfo.flags and
+                        android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+                    val demo = if (debuggable) intent?.getStringExtra("demo") else null
                     App(demoQuery = demo)
                 }
             }

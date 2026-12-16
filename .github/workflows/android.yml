@@ -89,7 +89,7 @@ jobs:
             adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e demo "love"
             sleep 6
             adb exec-out screencap -p > screens/02-search-loading.png
-            sleep 25
+            sleep 40
             adb exec-out screencap -p > screens/03-results.png
 
             # 3. First card opens the player.
