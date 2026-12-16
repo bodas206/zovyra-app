@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
                     val autoDownload = if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS)
                         intent?.getBooleanExtra("autodownload", false) ?: false else false
                     App(
+                demoPinned = intent.getBooleanExtra("pinned", false),
                         demoScreen = demoScreen,
                         autoDownload = autoDownload,
                         demoQuery = demo,

@@ -67,6 +67,7 @@ fun WatchScreen(
     onNeedsStreams: (EpisodeRef) -> Unit,
     onRetry: () -> Unit = {},
     autoDownload: Boolean = false,
+    startPinned: Boolean = false,
     related: List<Pair<String, androidx.compose.ui.graphics.ImageBitmap?>> = emptyList(),
     onOpenRelated: (Int) -> Unit = {}
 ) {
@@ -78,7 +79,7 @@ fun WatchScreen(
     var failure by remember { mutableStateOf("") }
     var buffering by remember { mutableStateOf(true) }
     var showSettings by remember { mutableStateOf(false) }
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(startPinned) }
     var bufferedMs by remember { mutableLongStateOf(0L) }
     val activity = context as? android.app.Activity
     var speed by remember { mutableStateOf(1f) }
