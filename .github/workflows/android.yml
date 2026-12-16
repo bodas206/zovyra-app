@@ -92,10 +92,9 @@ jobs:
             sleep 40
             adb exec-out screencap -p > screens/03-results.png
 
-            # 3. First card opens the player. The keyboard is dismissed first,
-            # because the first tap after typing only closes it.
-            adb shell input keyevent 4
-            sleep 3
+            # 3. First card opens the player. No keyboard is open in a driven
+            # run, so nothing has to be dismissed first - and a stray BACK here
+            # would leave the results and land on the one screen.
             adb shell input tap $((W/2)) $((H*33/100))
             sleep 30
             adb exec-out screencap -p > screens/04-player.png
