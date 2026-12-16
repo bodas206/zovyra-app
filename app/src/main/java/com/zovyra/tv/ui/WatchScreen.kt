@@ -87,6 +87,7 @@ fun WatchScreen(
     var videoAspect by remember { mutableStateOf(16f / 9f) }
     var backdrop by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var saved by remember { mutableStateOf(false) }
+    var enlargedBackdrop by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     val activity = context as? android.app.Activity
     var speed by remember { mutableStateOf(1f) }
     var downloading by remember { mutableStateOf(false) }
@@ -320,6 +321,7 @@ fun WatchScreen(
             onSettings = { showSettings = true },
             pinned = expanded,
             backdrop = backdrop,
+            enlargedBackdrop = enlargedBackdrop,
             videoAspect = videoAspect,
             meta = listOf(
                 work.year,

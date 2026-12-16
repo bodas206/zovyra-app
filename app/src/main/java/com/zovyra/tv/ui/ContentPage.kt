@@ -81,6 +81,7 @@ fun ContentPage(
     buffered: Float = 0f,
     pinned: Boolean = false,
     backdrop: ImageBitmap? = null,
+    enlargedBackdrop: ImageBitmap? = null,
     videoAspect: Float = 16f / 9f,
     meta: String = "",
     episodes: List<com.zovyra.tv.data.EpisodeRef> = emptyList(),
@@ -114,6 +115,20 @@ fun ContentPage(
             Modifier
                 .fillMaxSize()
                 .background(Color.Black)
+                .drawBehind {
+                    val frame = enlargedBackdrop
+                    if (frame != null) {
+                        drawImage(
+                            image = frame,
+                            dstSize = androidx.compose.ui.unit.IntSize(
+                                size.width.toInt().coerceAtLeast(1),
+                                size.height.toInt().coerceAtLeast(1)
+                            ),
+                            filterQuality = androidx.compose.ui.graphics.FilterQuality.Low
+                        )
+                        drawRect(Color.Black.copy(alpha = 0.78f))
+                    }
+                }
         ) {
             val pageTall = maxHeight > maxWidth
             val pictureW = maxWidth
