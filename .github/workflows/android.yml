@@ -20,15 +20,17 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
-
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Install SDK pieces
+      # The runner image already carries the Android SDK; this only fills gaps
+      # and accepts licences, and it is allowed to be a no-op.
+      - name: Make sure the SDK pieces are there
         run: |
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" "build-tools;35.0.0" > /dev/null
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" "build-tools;35.0.0" > /dev/null 2>&1 || true
+          echo "ANDROID_HOME=$ANDROID_HOME"; ls "$ANDROID_HOME/build-tools" || true
 
       - name: Assemble
         run: gradle :app:assembleDebug --no-daemon
