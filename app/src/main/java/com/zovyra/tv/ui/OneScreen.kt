@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -119,17 +120,14 @@ fun OneScreen(
             // The mark and the word read as one lockup, and the field below them
             // gets the gap that separates the two groups: 28dp, with more air
             // above the mark than below the field.
-            Spacer(Modifier.height(28.dp))
-
-            SearchField(onSearch, onAccount = { account = true })
             Spacer(Modifier.height(24.dp))
 
-            Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
-                LabelledIcon("تحميلاتي", onDownloads) { tint -> DownloadGlyph(tint) }
-                LabelledIcon("اتفرجت", onHistory) { tint -> ClockGlyph(tint) }
-            }
+            SearchField(onSearch, onAccount = { account = true })
+            Spacer(Modifier.height(18.dp))
 
-            Spacer(Modifier.height(34.dp))
+            EntryGroup(onDownloads, onHistory)
+
+            Spacer(Modifier.height(26.dp))
             RecentBlock(recentSearches, onPickRecent)
 
             Spacer(Modifier.weight(1f))
@@ -151,60 +149,66 @@ fun OneScreen(
 /** The field: the search glyph at one end, the account entry point at the other. */
 @Composable
 private fun SearchField(onClick: () -> Unit, onAccount: () -> Unit) {
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Row(
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(60.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Zv.Surface)
+            .border(1.dp, Zv.Stroke, RoundedCornerShape(18.dp))
+            .padding(start = 10.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // The account is the only thing at this end: no glyph padding the field.
+        Box(
             Modifier
-                .fillMaxWidth()
-                .height(62.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(Zv.Surface)
-                .border(1.dp, Zv.Stroke, RoundedCornerShape(20.dp))
-                .clickable { onClick() }
-                .padding(horizontal = 20.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .size(38.dp)
+                .clip(RoundedCornerShape(19.dp))
+                .background(Zv.Purple.copy(alpha = 0.16f))
+                .clickable { onAccount() },
+            contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Search,
-                contentDescription = "بحث",
-                tint = Zv.Muted,
-                modifier = Modifier.size(21.dp)
-            )
-            Spacer(Modifier.size(10.dp))
-            Text(
-                "دوّر على فيلم أو مسلسل",
-                color = Zv.Muted.copy(alpha = 0.75f),
-                fontSize = 13.sp,
-                style = TextStyle(textDirection = TextDirection.Rtl)
-            )
-            Spacer(Modifier.weight(1f))
-            Box(
-                Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(17.dp))
-                    .background(Zv.Purple.copy(alpha = 0.16f))
-                    .clickable { onAccount() },
-                contentAlignment = Alignment.Center
-            ) {
-                Text("\u263A", color = Zv.Purple, fontSize = 16.sp)
-            }
+            Text("\u263A", color = Zv.Purple, fontSize = 17.sp)
         }
+        Spacer(Modifier.size(10.dp))
+        Text(
+            "دوّر على فيلم أو مسلسل",
+            color = Zv.Muted.copy(alpha = 0.8f),
+            fontSize = 13.sp,
+            modifier = Modifier
+                .weight(1f)
+                .clickable { onClick() }
+        )
     }
 }
 
-/** An entry under the field: its glyph and its word together. */
+/** The two entries read as one control: one surface, one divider, two halves. */
 @Composable
-private fun LabelledIcon(label: String, onClick: () -> Unit, glyph: @Composable (Color) -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier
-                .clip(RoundedCornerShape(16.dp))
-                .clickable { onClick() }
-                .padding(10.dp)
-        ) {
-            glyph(Zv.Purple)
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(label, color = Zv.Text.copy(alpha = 0.85f), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+private fun EntryGroup(onDownloads: () -> Unit, onHistory: () -> Unit) {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(Zv.Surface)
+            .border(1.dp, Zv.Stroke, RoundedCornerShape(18.dp)),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        GroupHalf("تحميلاتي", onDownloads) { tint -> DownloadGlyph(tint) }
+        Box(Modifier.width(1.dp).height(34.dp).background(Zv.Stroke))
+        GroupHalf("اتفرجت", onHistory) { tint -> ClockGlyph(tint) }
+    }
+}
+
+@Composable
+private fun GroupHalf(label: String, onClick: () -> Unit, glyph: @Composable (Color) -> Unit) {
+    Row(
+        Modifier
+            .clickable { onClick() }
+            .padding(horizontal = 18.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        glyph(Zv.Purple)
+        Spacer(Modifier.size(8.dp))
+        Text(label, color = Zv.Text.copy(alpha = 0.9f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
 }
 
