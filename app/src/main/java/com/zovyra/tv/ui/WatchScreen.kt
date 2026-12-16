@@ -121,25 +121,60 @@ fun WatchScreen(
         saved = com.zovyra.tv.data.Library.savedIds(context).contains(work.id)
     }
 
-    // One frame of the picture itself, grabbed once, so the surface around a
-    // letterboxed video can be that frame blurred rather than a colour.
-    LaunchedEffect(streams) {
-        val candidate = streams.firstOrNull() ?: return@LaunchedEffect
+    // One frame of the picture itself, so the surface around a letterboxed
+    // video can be that frame blurred. The host redirects to the media, and the
+    // retriever does not follow redirects, so the final address is resolved
+    // first. If the frame cannot be had, the work's own poster stands in.
+    LaunchedEffect(streams, work.poster) {
         backdrop = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            try {
-                val retriever = android.media.MediaMetadataRetriever()
-                val headers = mutableMapOf<String, String>()
-                if (candidate.referer.isNotBlank()) headers["Referer"] = candidate.referer
-                retriever.setDataSource(candidate.url, headers)
-                val frame = retriever.getFrameAtTime(
-                    3_000_000L,
-                    android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC
-                )
-                retriever.release()
-                frame?.asImageBitmap()
-            } catch (t: Throwable) {
-                null
+            var frame: androidx.compose.ui.graphics.ImageBitmap? = null
+            val candidate = streams.firstOrNull()
+            if (candidate != null) {
+                try {
+                    val headers = mutableMapOf<String, String>()
+                    if (candidate.referer.isNotBlank()) headers["Referer"] = candidate.referer
+                    val probe = (java.net.URL(candidate.url).openConnection() as java.net.HttpURLConnection).apply {
+                        instanceFollowRedirects = true
+                        connectTimeout = 15_000
+                        readTimeout = 15_000
+                        setRequestProperty("User-Agent", Http.UA)
+                        if (candidate.referer.isNotBlank()) setRequestProperty("Referer", candidate.referer)
+                    }
+                    probe.connect()
+                    val resolved = probe.url.toString()
+                    probe.disconnect()
+                    val retriever = android.media.MediaMetadataRetriever()
+                    retriever.setDataSource(resolved, headers)
+                    val bitmap = retriever.getFrameAtTime(
+                        3_000_000L,
+                        android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC
+                    )
+                    retriever.release()
+                    frame = bitmap?.asImageBitmap()
+                    if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) {
+                        android.util.Log.i("ZovyraCI", "frame=" + if (frame != null) "ok" else "none")
+                    }
+                } catch (t: Throwable) {
+                    if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) {
+                        android.util.Log.i("ZovyraCI", "frame=fail " + t.javaClass.simpleName)
+                    }
+                }
             }
+            if (frame == null && work.poster.isNotBlank()) {
+                try {
+                    val connection = (java.net.URL(Http.encodePath(work.poster)).openConnection()
+                        as java.net.HttpURLConnection).apply {
+                        connectTimeout = 15_000
+                        readTimeout = 15_000
+                        setRequestProperty("User-Agent", Http.UA)
+                    }
+                    frame = android.graphics.BitmapFactory.decodeStream(connection.inputStream)
+                        ?.asImageBitmap()
+                } catch (t: Throwable) {
+                    frame = null
+                }
+            }
+            frame
         }
     }
 

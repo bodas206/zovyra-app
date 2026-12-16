@@ -115,52 +115,47 @@ fun ContentPage(
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             Spacer(Modifier.height(headerH))
             Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp),
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    title,
-                    color = Zv.Text,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Black,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-                Spacer(Modifier.size(10.dp))
-                Row(
-                    Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Zv.Surface)
-                        .clickable { onSettings() }
-                        .padding(horizontal = 9.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("\u2139", color = Zv.Purple, fontSize = 13.sp)
-                    Spacer(Modifier.size(4.dp))
-                    Text("\u0645\u0639\u0644\u0648\u0645\u0627\u062a", color = Zv.Text, fontSize = 11.sp)
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            title,
+                            color = Zv.Text,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Black,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Spacer(Modifier.size(8.dp))
+                        Row(
+                            Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Zv.Surface)
+                                .clickable { onSettings() }
+                                .padding(horizontal = 9.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("\u2139", color = Zv.Purple, fontSize = 12.sp)
+                            Spacer(Modifier.size(4.dp))
+                            Text("\u0645\u0639\u0644\u0648\u0645\u0627\u062a", color = Zv.Text, fontSize = 11.sp)
+                        }
+                    }
+                    if (meta.isNotBlank()) {
+                        Text(
+                            meta,
+                            color = Zv.Muted,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
                 }
-            }
-
-            if (meta.isNotBlank()) {
-                Text(
-                    meta,
-                    color = Zv.Muted,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 5.dp)
-                )
-            }
-
-            Spacer(Modifier.height(12.dp))
-            // Bare icons, and only the ones that do something.
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+                Spacer(Modifier.size(10.dp))
                 IconAction("\u2935", "\u062A\u062D\u0645\u064A\u0644", onDownload)
-                IconAction("\u2139", "\u0645\u0639\u0644\u0648\u0645\u0627\u062A", onSettings)
             }
 
             if (episodes.isNotEmpty()) {
@@ -211,7 +206,7 @@ fun ContentPage(
                 .align(Alignment.TopStart)
                 .fillMaxWidth()
                 .background(Zv.Night)
-                .statusBarsPadding()
+                .then(if (pinned) Modifier else Modifier.statusBarsPadding())
                 .padding(top = topPad, bottom = bottomPad)
         ) {
             Box(
