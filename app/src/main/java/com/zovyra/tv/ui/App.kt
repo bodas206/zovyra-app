@@ -36,6 +36,8 @@ fun App(
     // Artwork found on a work's own page when its listing row had none.
     var resolvedPosters by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val scope = rememberCoroutineScope()
+    // Only used by the CI diagnostics path.
+    val ciContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
     var searchJob by remember { mutableStateOf<Job?>(null) }
 
     fun runSearch(text: String) {
@@ -65,6 +67,14 @@ fun App(
                 resolved?.candidates?.firstOrNull()?.let { candidate ->
                     android.util.Log.i("ZovyraCI", "stream_url=" + candidate.url)
                     android.util.Log.i("ZovyraCI", "stream_referer=" + candidate.referer)
+                    // Also written where the CI run can pull it: parsing logcat
+                    // inside the workflow proved fragile.
+                    runCatching {
+                        val dir = ciContext?.getExternalFilesDir(null) ?: return@runCatching
+                        java.io.File(dir, "stream.txt").writeText(
+                            candidate.url + "\n" + candidate.referer + "\n"
+                        )
+                    }
                 }
                 resolved?.errors?.takeIf { it.isNotEmpty() }?.let {
                     android.util.Log.i("ZovyraCI", "resolve_errors=" + it.joinToString(" | "))

@@ -92,14 +92,19 @@ jobs:
             # 3. The resolver logs the URL it produced. Feed that exact URL back
             # into the player through the CI entry point: no taps, no keyboard,
             # no coordinates.
-            # The resolver may need longer than the fixed wait on a slow
-            # emulator, so poll for its line instead of assuming.
+            # The app writes the URL it resolved to a file in its own external
+            # files dir. Pull that file: logcat parsing in the workflow proved
+            # fragile, and this is the same value with no text matching.
             URL_LINE=""
+            REF_LINE=""
             for i in $(seq 1 15); do
-              adb logcat -d > screens/logcat-search.txt || true
-              URL_LINE=$(grep -m1 'ZovyraCI: stream_url=' screens/logcat-search.txt | sed 's/.*stream_url=//' | tr -d '\r' || true)
-              REF_LINE=$(grep -m1 'ZovyraCI: stream_referer=' screens/logcat-search.txt | sed 's/.*stream_referer=//' | tr -d '\r' || true)
-              if [ -n "$URL_LINE" ]; then break; fi
+              rm -f screens/stream.txt
+              adb pull /sdcard/Android/data/com.zovyra.beta/files/stream.txt screens/stream.txt > /dev/null 2>&1 || true
+              if [ -s screens/stream.txt ]; then
+                URL_LINE=$(sed -n '1p' screens/stream.txt | tr -d '\r')
+                REF_LINE=$(sed -n '2p' screens/stream.txt | tr -d '\r')
+                break
+              fi
               sleep 6
             done
             echo "resolved url: [$URL_LINE] referer: [$REF_LINE]"
