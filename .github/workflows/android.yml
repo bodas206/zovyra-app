@@ -120,22 +120,6 @@ jobs:
             sleep 3
             adb shell dumpsys gfxinfo com.zovyra.beta > screens/gfxinfo.txt || true
             adb logcat -d > screens/logcat.txt || true
-            # Are the bands around the picture real, or still black? Answered
-            # in the log, not by eye and not by downloading anything.
-            python3 -m pip install --quiet pillow 2>/dev/null || true
-            python3 - <<'PYEOF'
-            from PIL import Image
-            im = Image.open("screens/08-player2.png").convert("RGB")
-            w, h = im.size
-            cols = [w // 8, w // 2, w * 7 // 8]
-            rows = [int(h * f) for f in (0.04, 0.06, 0.08, 0.30, 0.34, 0.38)]
-            lines = ["bands: %dx%d" % (w, h)]
-            for y in rows:
-                lines.append("y=%d %s" % (y, " ".join(str(im.getpixel((x, y))) for x in cols)))
-            with open("screens/bands.txt", "w") as fh:
-                fh.write("\n".join(lines) + "\n")
-            print("\n".join(lines))
-            PYEOF
 
             # 4. Downloads and history, opened directly, with whatever the run
             # has actually produced on the device: open the picture, let the
