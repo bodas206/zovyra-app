@@ -55,6 +55,19 @@ fun App(
             diagnostic = (outcome.perSource + outcome.errors).joinToString(" · ")
             loading = false
             if (outcome.works.isNotEmpty()) recent = (listOf(text) + recent).distinct().take(6)
+            // A CI run needs one real resolved stream to feed the player
+            // directly, without tapping anything.
+            if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS && outcome.works.isNotEmpty()) {
+                val first = outcome.works.first()
+                val resolved = runCatching { Catalog.streams(first) }.getOrNull()
+                resolved?.candidates?.firstOrNull()?.let { candidate ->
+                    android.util.Log.i("ZovyraCI", "stream_url=" + candidate.url)
+                    android.util.Log.i("ZovyraCI", "stream_referer=" + candidate.referer)
+                }
+                resolved?.errors?.takeIf { it.isNotEmpty() }?.let {
+                    android.util.Log.i("ZovyraCI", "resolve_errors=" + it.joinToString(" | "))
+                }
+            }
             posters = emptyMap()
             outcome.works.mapNotNull { it.poster.takeIf { url -> url.isNotBlank() } }
                 .distinct().take(24).forEach { url ->
