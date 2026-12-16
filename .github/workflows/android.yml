@@ -92,12 +92,13 @@ jobs:
             # 3. The resolver logs the URL it produced. Feed that exact URL back
             # into the player through the CI entry point: no taps, no keyboard,
             # no coordinates.
-            adb logcat -d | grep ZovyraCI > screens/stream.txt || true
-            URL_LINE=$(adb logcat -d | grep -m1 'ZovyraCI: stream_url=' | sed 's/.*stream_url=//' | tr -d '\r')
-            REF_LINE=$(adb logcat -d | grep -m1 'ZovyraCI: stream_referer=' | sed 's/.*stream_referer=//' | tr -d '\r')
-            echo "resolved url: $URL_LINE"
+            adb logcat -d > screens/logcat-search.txt || true
+            URL_LINE=$(grep -m1 'ZovyraCI: stream_url=' screens/logcat-search.txt | sed 's/.*stream_url=//' | tr -d '\r' || true)
+            REF_LINE=$(grep -m1 'ZovyraCI: stream_referer=' screens/logcat-search.txt | sed 's/.*stream_referer=//' | tr -d '\r' || true)
+            echo "resolved url: [$URL_LINE] referer: [$REF_LINE]"
+            if [ -z "$URL_LINE" ]; then echo "the resolver produced no stream"; exit 1; fi
             adb shell am force-stop com.zovyra.beta
-            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e stream_url "$URL_LINE" -e stream_referer "$REF_LINE"
+            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity --es stream_url "$URL_LINE" --es stream_referer "$REF_LINE"
             sleep 35
             adb exec-out screencap -p > screens/04-player.png
             adb logcat -d > screens/logcat.txt || true
