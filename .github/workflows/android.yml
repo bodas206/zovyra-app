@@ -114,7 +114,7 @@ jobs:
             adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e demo "love" --ez autoopen true --ez pinned true
             sleep 26
             # One tap on the picture brings the controls up.
-            adb shell input tap 540 500
+            adb shell input tap 540 900
             sleep 2
             adb exec-out screencap -p > screens/08-player2.png
             # One tap on the picture away from any control: the controls go and
