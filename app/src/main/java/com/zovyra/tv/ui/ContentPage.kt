@@ -70,7 +70,7 @@ fun ContentPage(
     pinned: Boolean = false,
     onExpand: () -> Unit = {},
     video: @Composable () -> Unit,
-    below: @Composable () -> Unit
+    below: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
 ) {
     val scroll = rememberScrollState()
     // Player 2 idle state: bare video with a faint progress line. A tap brings
@@ -126,7 +126,7 @@ fun ContentPage(
             Spacer(Modifier.height(16.dp))
             // A fixed height, so the grid below keeps its own scroll instead of
             // asking this column for an infinite one.
-            Box(Modifier.fillMaxWidth().height(pageHeight)) { below() }
+            Column(Modifier.fillMaxWidth().height(pageHeight)) { below() }
         }
 
         Column(

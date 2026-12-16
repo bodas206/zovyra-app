@@ -99,12 +99,18 @@ jobs:
 
             # Player 2: the same work, pinned edge to edge under the status bar.
             adb shell am force-stop com.zovyra.beta
+            adb shell wm size 1080x2340
+            adb shell wm density 440
+            adb shell am force-stop com.zovyra.beta
             adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e demo "love" --ez autoopen true --ez pinned true
             sleep 26
+            # One tap on the picture brings the controls up.
+            adb shell input tap 540 500
+            sleep 2
             adb exec-out screencap -p > screens/08-player2.png
             # One tap on the picture away from any control: the controls go and
             # the bare video with its faint line is what is left.
-            adb shell input tap 540 300
+            adb shell input tap 120 700
             sleep 2
             adb exec-out screencap -p > screens/09-player2-idle.png
             # Frame statistics: "smooth" is a measurement, not an opinion.
