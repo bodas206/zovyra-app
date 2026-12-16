@@ -4,33 +4,54 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zovyra.tv.ui.theme.Zv
 
 /**
- * The content page: the video as a card at the top of a page, the work's own
- * information under it, and more to watch below. Not a black screen with
- * buttons floating on it.
+ * The content page. Two states of the same page:
+ *
+ *  - resting (Player 1): the picture as a card with a small margin, the work's
+ *    information under it, more to watch below.
+ *  - pinned (Player 2): the picture edge to edge and square, starting just
+ *    under the status bar, held there while the title, the actions and the
+ *    cards scroll up underneath it. No comments and no like/dislike: what is
+ *    under the picture is the episode strip and the related content.
+ *
+ * Around a picture that does not fill its box the box is not raw black: it
+ * carries a soft glow in our purple rather than a flat void.
  */
 @Composable
 fun ContentPage(
@@ -45,141 +66,211 @@ fun ContentPage(
     onSkip: (Long) -> Unit,
     onDownload: () -> Unit,
     onSettings: () -> Unit,
+    buffered: Float = 0f,
+    pinned: Boolean = false,
+    onExpand: () -> Unit = {},
     video: @Composable () -> Unit,
     below: @Composable () -> Unit
 ) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Zv.Night)
-            .statusBarsPadding()
-    ) {
-        Box(
+    val scroll = rememberScrollState()
+    // Player 2 idle state: bare video with a faint progress line. A tap brings
+    // the three controls up, a second tap (or four quiet seconds) takes them
+    // away again.
+    var controls by remember { mutableStateOf(true) }
+    LaunchedEffect(pinned, controls) {
+        if (pinned && controls) {
+            kotlinx.coroutines.delay(4_000)
+            controls = false
+        }
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize().background(Zv.Night)) {
+        val barInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val sidePad = if (pinned) 0.dp else 12.dp
+        val topPad = if (pinned) 2.dp else 10.dp
+        val bottomPad = if (pinned) 0.dp else 10.dp
+        val videoW = maxWidth - sidePad * 2
+        val videoH = videoW * 9f / 16f
+        val headerH = barInset + topPad + videoH + bottomPad
+        val pageHeight = maxHeight
+
+        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+            Spacer(Modifier.height(headerH))
+            Text(
+                title,
+                color = Zv.Text,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Black,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+            )
+            Text(
+                subtitle,
+                color = Zv.Muted,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+
+            Spacer(Modifier.height(12.dp))
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Pill("مشاركة")
+                Pill("تحميل", onClick = onDownload)
+                Pill("حفظ")
+                Pill("إعدادات", onClick = onSettings)
+            }
+
+            Spacer(Modifier.height(16.dp))
+            // A fixed height, so the grid below keeps its own scroll instead of
+            // asking this column for an infinite one.
+            Box(Modifier.fillMaxWidth().height(pageHeight)) { below() }
+        }
+
+        Column(
             Modifier
+                .align(Alignment.TopStart)
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(Color.Black)
-                .aspectRatio(16f / 9f)
+                .background(Zv.Night)
+                .statusBarsPadding()
+                .padding(top = topPad, bottom = bottomPad)
         ) {
-            video()
-
-            Row(
-                Modifier.fillMaxWidth().padding(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "رجوع",
-                    color = Color.White.copy(alpha = 0.92f),
-                    fontSize = 12.sp,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { onBack() }
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                )
-                Spacer(Modifier.weight(1f))
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { onSettings() }
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Text("⚙", color = Color.White.copy(alpha = 0.92f), fontSize = 15.sp)
-                }
-            }
-
-            Row(
-                Modifier.align(Alignment.Center).fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "‹‹",
-                    color = Color.White.copy(alpha = 0.85f),
-                    fontSize = 18.sp,
-                    modifier = Modifier.clickable { onSkip(-10_000L) }.padding(horizontal = 16.dp)
-                )
-                Box(
-                    Modifier
-                        .size(52.dp)
-                        .clip(RoundedCornerShape(26.dp))
-                        .background(Zv.Purple)
-                        .clickable { onTogglePlay() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(if (playing) "❚❚" else "▶", color = Color.White, fontSize = 18.sp)
-                }
-                Text(
-                    "››",
-                    color = Color.White.copy(alpha = 0.85f),
-                    fontSize = 18.sp,
-                    modifier = Modifier.clickable { onSkip(10_000L) }.padding(horizontal = 16.dp)
-                )
-            }
-
-            Column(
+            Box(
                 Modifier
-                    .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .padding(horizontal = sidePad)
+                    .height(videoH)
+                    .clip(if (pinned) RectangleShape else RoundedCornerShape(18.dp))
+                    .background(
+                        Brush.radialGradient(
+                            0.35f to Zv.Deep.copy(alpha = 0.55f),
+                            1f to Color(0xFF07050C),
+                            radius = 1400f
+                        )
+                    )
+                    .then(
+                        if (pinned) Modifier.clickable(
+                            indication = null,
+                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                        ) { controls = !controls } else Modifier
+                    )
             ) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(Color.White.copy(alpha = 0.25f))
+                video()
+
+                val shown = !pinned || controls
+
+                if (shown) Row(
+                    Modifier.fillMaxWidth().padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        if (pinned) "⌄" else "رجوع",
+                        color = Color.White.copy(alpha = 0.94f),
+                        fontSize = if (pinned) 22.sp else 12.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onBack() }
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                    Spacer(Modifier.weight(1f))
+                    if (pinned) {
+                        // The set he named, and nothing else: play/pause in the
+                        // middle, download and enlarge here. Each one works.
+                        Text(
+                            "⤓",
+                            color = Color.White.copy(alpha = 0.94f),
+                            fontSize = 17.sp,
+                            modifier = Modifier
+                                .clickable { onDownload() }
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                    Text(
+                        "⤢",
+                        color = Color.White.copy(alpha = 0.94f),
+                        fontSize = 15.sp,
+                        modifier = Modifier
+                            .clickable { onExpand() }
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+
+                if (shown) Box(
+                    Modifier.align(Alignment.Center),
+                    contentAlignment = Alignment.Center
                 ) {
                     Box(
                         Modifier
-                            .fillMaxWidth(progress.coerceIn(0f, 1f))
-                            .height(3.dp)
+                            .size(52.dp)
+                            .clip(RoundedCornerShape(26.dp))
                             .background(Zv.Purple)
-                    )
+                            .clickable { onTogglePlay() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(if (playing) "❚❚" else "▶", color = Color.White, fontSize = 18.sp)
+                    }
                 }
-                Spacer(Modifier.height(4.dp))
-                androidx.compose.runtime.CompositionLocalProvider(
-                    androidx.compose.ui.platform.LocalLayoutDirection provides
-                        androidx.compose.ui.unit.LayoutDirection.Ltr
+
+                Column(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(
+                            horizontal = if (pinned && !controls) 0.dp else 12.dp,
+                            vertical = if (pinned && !controls) 0.dp else 8.dp
+                        )
                 ) {
-                    Row(Modifier.fillMaxWidth()) {
-                        Text(elapsed, color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp)
-                        Spacer(Modifier.weight(1f))
-                        Text(total, color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp)
+                    Scrub(
+                        progress = progress,
+                        buffered = buffered,
+                        height = if (pinned && !controls) 2.dp else 4.dp,
+                        faint = pinned && !controls
+                    )
+                    if (shown) {
+                    Spacer(Modifier.height(4.dp))
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        androidx.compose.ui.platform.LocalLayoutDirection provides
+                            androidx.compose.ui.unit.LayoutDirection.Ltr
+                    ) {
+                        Row(Modifier.fillMaxWidth()) {
+                            Text(elapsed, color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp)
+                            Spacer(Modifier.weight(1f))
+                            Text(total, color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp)
+                        }
+                    }
                     }
                 }
             }
         }
+    }
+}
 
-        Text(
-            title,
-            color = Zv.Text,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Black,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+/**
+ * Played, loaded and not yet loaded are three different things and read as
+ * three: the played part in the accent, what the player has buffered ahead of
+ * it in the deep accent, the rest quiet.
+ */
+@Composable
+fun Scrub(progress: Float, buffered: Float, height: Dp = 4.dp, faint: Boolean = false) {
+    val played = progress.coerceIn(0f, 1f)
+    val loaded = buffered.coerceIn(played, 1f)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(RoundedCornerShape(height / 2))
+            .background(Color.White.copy(alpha = if (faint) 0.10f else 0.16f))
+    ) {
+        Box(
+            Modifier.fillMaxWidth(loaded).height(height)
+                .background(Zv.Deep.copy(alpha = if (faint) 0.35f else 1f))
         )
-        Text(
-            subtitle,
-            color = Zv.Muted,
-            fontSize = 12.sp,
-            modifier = Modifier.padding(horizontal = 16.dp)
+        Box(
+            Modifier.fillMaxWidth(played).height(height)
+                .background(Zv.Purple.copy(alpha = if (faint) 0.55f else 1f))
         )
-
-        Spacer(Modifier.height(12.dp))
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Pill("أعجبني")
-            Pill("مشاركة")
-            Pill("تحميل", onClick = onDownload)
-            Pill("حفظ")
-        }
-
-        Spacer(Modifier.height(16.dp))
-        below()
     }
 }
 

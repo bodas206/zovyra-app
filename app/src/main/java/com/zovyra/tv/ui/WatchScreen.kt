@@ -78,6 +78,9 @@ fun WatchScreen(
     var failure by remember { mutableStateOf("") }
     var buffering by remember { mutableStateOf(true) }
     var showSettings by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(false) }
+    var bufferedMs by remember { mutableLongStateOf(0L) }
+    val activity = context as? android.app.Activity
     var speed by remember { mutableStateOf(1f) }
     var downloading by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableStateOf(0f) }
@@ -175,6 +178,7 @@ fun WatchScreen(
     LaunchedEffect(player) {
         while (true) {
             position = player.currentPosition.coerceAtLeast(0L)
+            bufferedMs = player.bufferedPosition.coerceAtLeast(0L)
             duration = player.duration.coerceAtLeast(0L)
             playing = player.isPlaying
             kotlinx.coroutines.delay(400)
@@ -186,6 +190,7 @@ fun WatchScreen(
             title = work.title,
             subtitle = episodes.getOrNull(startEpisode)?.let { "الحلقة " + it.number }.orEmpty(),
             progress = if (duration > 0) position.toFloat() / duration else 0f,
+            buffered = if (duration > 0) bufferedMs.toFloat() / duration else 0f,
             elapsed = clockOf(position),
             total = clockOf(duration),
             playing = playing,
@@ -212,6 +217,8 @@ fun WatchScreen(
                 }
             },
             onSettings = { showSettings = true },
+            pinned = expanded,
+            onExpand = { expanded = !expanded },
             video = {
                 if (streams.isEmpty()) {
                     androidx.compose.foundation.layout.Box(
