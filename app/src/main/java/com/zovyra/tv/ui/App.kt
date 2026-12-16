@@ -137,7 +137,9 @@ fun App(demoQuery: String? = null) {
                 runSearch(text)
             },
             loading = loading,
-            focus = true,
+            // A driven run must not open the keyboard: it covers the cards the
+            // next step has to tap.
+            focus = demoQuery.isNullOrBlank(),
             diagnostic = diagnostic
         )
 
