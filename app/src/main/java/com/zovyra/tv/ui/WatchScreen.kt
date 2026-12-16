@@ -56,6 +56,7 @@ private fun clockOf(ms: Long): String {
 
 @Composable
 fun WatchScreen(
+    player: ExoPlayer,
     work: Work,
     streams: List<StreamCandidate>,
     episodes: List<EpisodeRef>,
@@ -81,13 +82,6 @@ fun WatchScreen(
     var downloading by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableStateOf(0f) }
 
-    val player = remember {
-        ExoPlayer.Builder(context).build().apply { playWhenReady = true }
-    }
-
-    DisposableEffect(player) {
-        onDispose { player.release() }
-    }
 
     fun playAt(i: Int) {
         val candidate = streams.getOrNull(i) ?: return

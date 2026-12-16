@@ -159,3 +159,70 @@ private fun LibraryCard(row: LibraryRow, onClick: () -> Unit) {
         }
     }
 }
+
+/**
+ * The mini player: the same player seen smaller, pinned to the bottom of the
+ * reading edge. It never sits in the middle of the screen, and a paused video
+ * stays paused - no audio from something he stopped.
+ */
+@Composable
+fun MiniPlayer(
+    player: androidx.media3.exoplayer.ExoPlayer,
+    visible: Boolean,
+    title: String,
+    onOpen: () -> Unit,
+    onClose: () -> Unit
+) {
+    if (!visible) return
+    androidx.compose.foundation.layout.Box(
+        Modifier.fillMaxSize(),
+        contentAlignment = Alignment.BottomStart
+    ) {
+        Row(
+            Modifier
+                .padding(12.dp)
+                .width(230.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Zv.Surface)
+                .clickable { onOpen() }
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier
+                    .width(56.dp)
+                    .height(34.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Zv.Stroke),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("▶", color = Zv.Text, fontSize = 12.sp)
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(
+                title,
+                color = Zv.Text,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                if (player.isPlaying) "❚❚" else "▶",
+                color = Zv.Text,
+                fontSize = 12.sp,
+                modifier = Modifier
+                    .clickable { if (player.isPlaying) player.pause() else player.play() }
+                    .padding(horizontal = 8.dp)
+            )
+            Text(
+                "✕",
+                color = Zv.Muted,
+                fontSize = 12.sp,
+                modifier = Modifier
+                    .clickable { onClose() }
+                    .padding(4.dp)
+            )
+        }
+    }
+}

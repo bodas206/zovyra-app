@@ -37,6 +37,8 @@ fun App(
     var recent by remember { mutableStateOf<List<String>>(emptyList()) }
     var diagnostic by remember { mutableStateOf("") }
     var autoOpenId by remember { mutableStateOf<String?>(null) }
+    // What the mini player resumes into when it is tapped.
+    var lastWatch by remember { mutableStateOf<Screen.Watch?>(null) }
     var posters by remember { mutableStateOf<Map<String, androidx.compose.ui.graphics.ImageBitmap>>(emptyMap()) }
     // Artwork found on a work's own page when its listing row had none.
     var resolvedPosters by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
@@ -44,6 +46,12 @@ fun App(
     // Only used by the CI diagnostics path.
     val ciContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val context = androidx.compose.ui.platform.LocalContext.current
+    // One player for the whole app: it keeps playing when the page is left, and
+    // the mini player is the same player seen smaller.
+    val player = remember { androidx.media3.exoplayer.ExoPlayer.Builder(context).build() }
+    androidx.compose.runtime.DisposableEffect(player) {
+        onDispose { player.release() }
+    }
     var searchJob by remember { mutableStateOf<Job?>(null) }
 
     fun runSearch(text: String) {
@@ -202,7 +210,8 @@ fun App(
             }
         )
 
-        is Screen.Results -> SearchScreen(
+        is Screen.Results -> androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+        SearchScreen(
             query = query,
             results = results.map { work ->
                 com.zovyra.tv.ui.Work(
@@ -225,6 +234,18 @@ fun App(
             focus = demoQuery.isNullOrBlank(),
             diagnostic = if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) diagnostic else ""
         )
+        MiniPlayer(
+            player = player,
+            visible = lastWatch != null && player.currentMediaItem != null,
+            title = lastWatch?.work?.title.orEmpty(),
+            onOpen = { lastWatch?.let { screen = it } },
+            onClose = {
+                player.pause()
+                player.clearMediaItems()
+                lastWatch = null
+            }
+        )
+        }
 
         is Screen.Downloads -> {
             var rows by remember { mutableStateOf<List<LibraryRow>>(emptyList()) }
@@ -267,6 +288,7 @@ fun App(
         }
 
         is Screen.Watch -> WatchScreen(
+            player = player,
             work = current.work,
             streams = current.streams,
             episodes = current.episodes,
