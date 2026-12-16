@@ -9,6 +9,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.zovyra.tv.data.Catalog
+import com.zovyra.tv.data.Library
 import com.zovyra.tv.data.EpisodeRef
 import com.zovyra.tv.data.StreamCandidate
 import com.zovyra.tv.data.Work
@@ -38,6 +39,7 @@ fun App(
     val scope = rememberCoroutineScope()
     // Only used by the CI diagnostics path.
     val ciContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val context = androidx.compose.ui.platform.LocalContext.current
     var searchJob by remember { mutableStateOf<Job?>(null) }
 
     fun runSearch(text: String) {
@@ -166,8 +168,8 @@ fun App(
                 results = emptyList()
                 screen = Screen.Results
             },
-            onDownloads = {},
-            onHistory = {},
+            onDownloads = { screen = Screen.Downloads },
+            onHistory = { screen = Screen.History },
             onPickRecent = { picked ->
                 query = picked
                 screen = Screen.Results
@@ -198,6 +200,46 @@ fun App(
             focus = demoQuery.isNullOrBlank(),
             diagnostic = if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) diagnostic else ""
         )
+
+        is Screen.Downloads -> {
+            var rows by remember { mutableStateOf<List<LibraryRow>>(emptyList()) }
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                rows = Library.downloads(context).map { d ->
+                    LibraryRow(
+                        title = d.title,
+                        detail = if (d.done) "محفوظ · " + megabytes(d.bytes) else "بينزل · " + (d.progress * 100).toInt() + "%",
+                        poster = Posters.load(d.poster),
+                        progress = if (d.done) 0f else d.progress
+                    )
+                }
+            }
+            LibraryScreen(
+                title = "التحميلات",
+                emptyLine = "مفيش تحميلات لسه",
+                rows = rows,
+                onBack = { screen = Screen.Home }
+            )
+        }
+
+        is Screen.History -> {
+            var rows by remember { mutableStateOf<List<LibraryRow>>(emptyList()) }
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                rows = Library.history(context).map { w ->
+                    LibraryRow(
+                        title = w.title,
+                        detail = "وقفت عند " + clock(w.positionMs),
+                        poster = Posters.load(w.poster),
+                        progress = w.progress
+                    )
+                }
+            }
+            LibraryScreen(
+                title = "آخر مشاهدة",
+                emptyLine = "لسه مفيش حاجة اتفرجت عليها",
+                rows = rows,
+                onBack = { screen = Screen.Home }
+            )
+        }
 
         is Screen.Watch -> WatchScreen(
             work = current.work,
@@ -260,6 +302,16 @@ fun App(
 }
 
 /** One strip entry per episode number, in order. */
+private fun megabytes(bytes: Long): String = (bytes / (1024 * 1024)).toString() + " ميجا"
+
+private fun clock(ms: Long): String {
+    val total = (ms / 1000).toInt()
+    val h = total / 3600
+    val m = (total % 3600) / 60
+    val s = total % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
+}
+
 private fun displayEpisodes(refs: List<EpisodeRef>): List<EpisodeRef> =
     refs.groupBy { it.number }.toSortedMap().map { it.value.first() }
 
@@ -283,6 +335,8 @@ private fun episodeWork(work: Work, episode: EpisodeRef): Work = Work(
 
 sealed interface Screen {
     data object Home : Screen
+    data object Downloads : Screen
+    data object History : Screen
     data object Results : Screen
     data class Watch(
         val work: Work,

@@ -119,6 +119,29 @@ fun WatchScreen(
         if (streams.isNotEmpty()) playAt(0)
     }
 
+    // What was watched, and where it stopped: written every few seconds so a
+    // kill or a crash still leaves an honest position behind.
+    LaunchedEffect(work.id) {
+        while (true) {
+            kotlinx.coroutines.delay(5_000)
+            val position = player.currentPosition
+            val duration = player.duration
+            if (position > 3_000 && duration > 0) {
+                com.zovyra.tv.data.Library.remember(
+                    context,
+                    com.zovyra.tv.data.Watched(
+                        workId = work.id,
+                        title = work.title,
+                        poster = work.poster,
+                        positionMs = position,
+                        durationMs = duration,
+                        updatedAt = System.currentTimeMillis()
+                    )
+                )
+            }
+        }
+    }
+
     LaunchedEffect(player) {
         while (true) {
             position = player.currentPosition.coerceAtLeast(0L)
