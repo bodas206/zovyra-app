@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -102,7 +103,24 @@ fun ContentPage(
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Zv.Night)) {
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .background(Zv.Night)
+            .then(
+                if (backdrop != null) Modifier.drawBehind {
+                    drawImage(
+                        image = backdrop,
+                        dstSize = androidx.compose.ui.unit.IntSize(
+                            size.width.toInt().coerceAtLeast(1),
+                            size.height.toInt().coerceAtLeast(1)
+                        ),
+                        filterQuality = androidx.compose.ui.graphics.FilterQuality.Low
+                    )
+                    drawRect(Color.Black.copy(alpha = 0.55f))
+                } else Modifier
+            )
+    ) {
         val barInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val sidePad = if (pinned) 0.dp else 12.dp
         val topPad = if (pinned) 0.dp else 10.dp
@@ -208,7 +226,6 @@ fun ContentPage(
             Modifier
                 .align(Alignment.TopStart)
                 .fillMaxWidth()
-                .background(Zv.Night)
                 .then(if (pinned) Modifier else Modifier.statusBarsPadding())
                 .padding(top = topPad, bottom = bottomPad)
         ) {
@@ -217,7 +234,6 @@ fun ContentPage(
                     .fillMaxWidth()
                     .padding(horizontal = sidePad)
                     .height(regionH)
-                    .background(frosted ?: androidx.compose.ui.graphics.SolidColor(Color(0xFF07050C)))
             ) {
                 // The area the picture does not fill is the picture's own frame,
                 // blurred and darkened: one continuous frosted surface with the
@@ -231,9 +247,7 @@ fun ContentPage(
                         )
                     }
                 }
-                if (backdrop != null) {
-                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.28f)))
-                }
+
                 Box(
                     Modifier
                         .align(Alignment.Center)
