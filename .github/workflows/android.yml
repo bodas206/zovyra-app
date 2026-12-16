@@ -74,40 +74,40 @@ jobs:
             set -x
             mkdir -p screens
             adb install -r out/zovyra.apk
-            SIZE=$(adb shell wm size | tr -d '\r' | awk '{print $3}')
-            W=${SIZE%x*}; H=${SIZE#*x}
-            echo "device ${W}x${H}"
 
             # 1. Cold start: the one screen.
             adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity
             sleep 30
             adb exec-out screencap -p > screens/01-one-screen.png
 
-            # 2. The search state, driven by the debug hook so the run does not
-            # depend on touch coordinates: skeletons first, cards when they land.
+            # 2. Search state, driven by an intent extra: skeletons, then cards.
             adb shell am force-stop com.zovyra.beta
+            adb logcat -c
             adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e demo "love"
             sleep 6
             adb exec-out screencap -p > screens/02-search-loading.png
-            sleep 40
+            sleep 35
             adb exec-out screencap -p > screens/03-results.png
 
-            # 3. First card opens the player. No keyboard is open in a driven
-            # run, so nothing has to be dismissed first - and a stray BACK here
-            # would leave the results and land on the one screen.
-            adb shell input tap $((W/2)) $((H*33/100))
-            sleep 30
+            # 3. The resolver logs the URL it produced. Feed that exact URL back
+            # into the player through the CI entry point: no taps, no keyboard,
+            # no coordinates.
+            adb logcat -d | grep ZovyraCI > screens/stream.txt || true
+            URL_LINE=$(adb logcat -d | grep -m1 'ZovyraCI: stream_url=' | sed 's/.*stream_url=//' | tr -d '\r')
+            REF_LINE=$(adb logcat -d | grep -m1 'ZovyraCI: stream_referer=' | sed 's/.*stream_referer=//' | tr -d '\r')
+            echo "resolved url: $URL_LINE"
+            adb shell am force-stop com.zovyra.beta
+            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity \
+              -e stream_url "$URL_LINE" -e stream_referer "$REF_LINE"
+            sleep 35
             adb exec-out screencap -p > screens/04-player.png
-
-            # 4. Back returns to the results, then to the one screen.
-            adb shell input keyevent KEYCODE_BACK
-            sleep 5
-            adb exec-out screencap -p > screens/05-back-to-results.png
-            adb shell input keyevent KEYCODE_BACK
-            sleep 5
-            adb exec-out screencap -p > screens/06-back-to-one-screen.png
-            adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' > screens/activity.txt || true
             adb logcat -d > screens/logcat.txt || true
+
+            # 4. Back out of the player, then out of the app.
+            adb shell input keyevent KEYCODE_BACK
+            sleep 5
+            adb exec-out screencap -p > screens/05-after-back.png
+            adb shell dumpsys activity activities | grep -E 'mResumedActivity' > screens/activity.txt || true
 
       - uses: actions/upload-artifact@v4
         if: always()

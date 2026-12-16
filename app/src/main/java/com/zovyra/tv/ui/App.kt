@@ -21,7 +21,11 @@ import kotlinx.coroutines.launch
  * and no catalogue to browse; the search is the app.
  */
 @Composable
-fun App(demoQuery: String? = null) {
+fun App(
+    demoQuery: String? = null,
+    demoStreamUrl: String? = null,
+    demoStreamReferer: String? = null
+) {
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Work>>(emptyList()) }
@@ -90,6 +94,23 @@ fun App(demoQuery: String? = null) {
         screen = when (screen) {
             is Screen.Watch -> Screen.Results
             else -> Screen.Home
+        }
+    }
+
+    // A CI run can drop straight into the player with a URL the resolver
+    // produced: the only way to see what the decoder does with it without
+    // touching the screen.
+    androidx.compose.runtime.LaunchedEffect(demoStreamUrl) {
+        if (!demoStreamUrl.isNullOrBlank()) {
+            screen = Screen.Watch(
+                work = Work(id = "ci", title = "CI stream", kind = Work.Kind.MOVIE),
+                streams = listOf(
+                    StreamCandidate(url = demoStreamUrl, source = "ci", referer = demoStreamReferer.orEmpty())
+                ),
+                episodes = emptyList(),
+                allEpisodes = emptyList(),
+                startIndex = 0
+            )
         }
     }
 

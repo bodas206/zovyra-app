@@ -27,7 +27,14 @@ class MainActivity : ComponentActivity() {
                     // activity with it, and the emulator run needs it because
                     // our debug build reports itself as not debuggable.
                     val demo = intent?.getStringExtra("demo")
-                    App(demoQuery = demo)
+                    // CI-only: hand the player a stream URL directly, so a run
+                    // needs no taps. Compiled in only when the build was made
+                    // with -PciDiagnostics, which only CI does.
+                    val demoStream = if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS)
+                        intent?.getStringExtra("stream_url") else null
+                    val demoReferer = if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS)
+                        intent?.getStringExtra("stream_referer") else null
+                    App(demoQuery = demo, demoStreamUrl = demoStream, demoStreamReferer = demoReferer)
                 }
             }
         }

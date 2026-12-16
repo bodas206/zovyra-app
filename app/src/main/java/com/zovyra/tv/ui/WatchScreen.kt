@@ -87,6 +87,10 @@ fun WatchScreen(
         } else {
             ProgressiveMediaSource.Factory(factory).createMediaSource(MediaItem.fromUri(candidate.url))
         }
+        if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) {
+            android.util.Log.i("ZovyraCI", "stream_url=" + candidate.url)
+            android.util.Log.i("ZovyraCI", "stream_referer=" + candidate.referer)
+        }
         player.setMediaSource(source)
         player.prepare()
         player.play()
