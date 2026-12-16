@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -29,7 +30,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -68,6 +75,7 @@ fun ContentPage(
     onSettings: () -> Unit,
     buffered: Float = 0f,
     pinned: Boolean = false,
+    backdrop: ImageBitmap? = null,
     onExpand: () -> Unit = {},
     video: @Composable () -> Unit,
     below: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
@@ -87,40 +95,44 @@ fun ContentPage(
     BoxWithConstraints(Modifier.fillMaxSize().background(Zv.Night)) {
         val barInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val sidePad = if (pinned) 0.dp else 12.dp
-        val topPad = if (pinned) 2.dp else 10.dp
+        val topPad = if (pinned) 0.dp else 10.dp
         val bottomPad = if (pinned) 0.dp else 10.dp
         val videoW = maxWidth - sidePad * 2
         val videoH = videoW * 9f / 16f
+        // The picture runs under the status bar; the bar is a frosted slice of
+        // the same surface, not a band laid on top of the app.
         val headerH = barInset + topPad + videoH + bottomPad
         val pageHeight = maxHeight
 
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             Spacer(Modifier.height(headerH))
-            Text(
-                title,
-                color = Zv.Text,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Black,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-            )
-            Text(
-                subtitle,
-                color = Zv.Muted,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
-
-            Spacer(Modifier.height(12.dp))
+            // The title and the actions share one row, so the space beside the
+            // title carries the controls instead of standing empty.
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Pill("مشاركة")
-                Pill("تحميل", onClick = onDownload)
-                Pill("حفظ")
-                Pill("إعدادات", onClick = onSettings)
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        title,
+                        color = Zv.Text,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Black,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (subtitle.isNotBlank()) {
+                        Text(
+                            subtitle,
+                            color = Zv.Muted,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.size(10.dp))
+                IconAction("⤓", "تحميل", onDownload)
+                IconAction("⚙", "إعدادات", onSettings)
             }
 
             Spacer(Modifier.height(16.dp))
@@ -142,14 +154,8 @@ fun ContentPage(
                     .fillMaxWidth()
                     .padding(horizontal = sidePad)
                     .height(videoH)
-                    .clip(if (pinned) RectangleShape else RoundedCornerShape(18.dp))
-                    .background(
-                        Brush.radialGradient(
-                            0.35f to Zv.Deep.copy(alpha = 0.55f),
-                            1f to Color(0xFF07050C),
-                            radius = 1400f
-                        )
-                    )
+                    .clip(if (pinned) CutCornerShape(12.dp) else CutCornerShape(16.dp))
+                    .background(Color.Black)
                     .then(
                         if (pinned) Modifier.clickable(
                             indication = null,
@@ -157,6 +163,21 @@ fun ContentPage(
                         ) { controls = !controls } else Modifier
                     )
             ) {
+                // The area the picture does not fill is the picture's own frame,
+                // blurred and darkened: one continuous frosted surface with the
+                // status bar above it, never a coloured slab.
+                if (backdrop != null) {
+                    Image(
+                        bitmap = backdrop,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .blur(60.dp, edgeTreatment = BlurredEdgeTreatment.Unbounded)
+                            .alpha(0.85f)
+                    )
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
+                }
                 video()
 
                 val shown = !pinned || controls
@@ -242,6 +263,16 @@ fun ContentPage(
                     }
                     }
                 }
+
+                if (barInset > 0.dp) {
+                    Box(
+                        Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .height(barInset)
+                            .background(Color.Black.copy(alpha = 0.55f))
+                    )
+                }
             }
         }
     }
@@ -271,6 +302,21 @@ fun Scrub(progress: Float, buffered: Float, height: Dp = 4.dp, faint: Boolean = 
             Modifier.fillMaxWidth(played).height(height)
                 .background(Zv.Purple.copy(alpha = if (faint) 0.55f else 1f))
         )
+    }
+}
+
+/** An action with no word on it: the shape carries the meaning. */
+@Composable
+private fun IconAction(glyph: String, label: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(40.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Zv.Surface)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(glyph, color = Zv.Text, fontSize = 17.sp)
     }
 }
 

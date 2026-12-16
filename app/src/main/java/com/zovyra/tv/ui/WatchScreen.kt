@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -81,6 +82,7 @@ fun WatchScreen(
     var showSettings by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(startPinned) }
     var bufferedMs by remember { mutableLongStateOf(0L) }
+    var backdrop by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     val activity = context as? android.app.Activity
     var speed by remember { mutableStateOf(1f) }
     var downloading by remember { mutableStateOf(false) }
@@ -111,6 +113,28 @@ fun WatchScreen(
         player.setMediaSource(source)
         player.prepare()
         player.play()
+    }
+
+    // One frame of the picture itself, grabbed once, so the surface around a
+    // letterboxed video can be that frame blurred rather than a colour.
+    LaunchedEffect(streams) {
+        val candidate = streams.firstOrNull() ?: return@LaunchedEffect
+        backdrop = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                val retriever = android.media.MediaMetadataRetriever()
+                val headers = mutableMapOf<String, String>()
+                if (candidate.referer.isNotBlank()) headers["Referer"] = candidate.referer
+                retriever.setDataSource(candidate.url, headers)
+                val frame = retriever.getFrameAtTime(
+                    3_000_000L,
+                    android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC
+                )
+                retriever.release()
+                frame?.asImageBitmap()
+            } catch (t: Throwable) {
+                null
+            }
+        }
     }
 
     // CI only: save the stream that is playing, so the downloads screen has a
@@ -219,6 +243,7 @@ fun WatchScreen(
             },
             onSettings = { showSettings = true },
             pinned = expanded,
+            backdrop = backdrop,
             onExpand = { expanded = !expanded },
             video = {
                 if (streams.isEmpty()) {
