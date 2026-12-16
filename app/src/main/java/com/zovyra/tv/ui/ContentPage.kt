@@ -228,20 +228,28 @@ fun ContentPage(
                             android.util.Log.i("ZovyraCI", "regionBox=" + it.height)
                         } else Modifier
                     )
-                    .then(
-                        if (backdrop != null) Modifier.drawBehind {
-                            drawImage(
-                                image = backdrop,
-                                dstSize = androidx.compose.ui.unit.IntSize(
-                                    size.width.toInt().coerceAtLeast(1),
-                                    size.height.toInt().coerceAtLeast(1)
-                                ),
-                                filterQuality = androidx.compose.ui.graphics.FilterQuality.Low
-                            )
-                            drawRect(Color.Black.copy(alpha = 0.42f))
-                        } else Modifier
-                    )
+
             ) {
+                // The frosted frame is the region's first child: painted before
+                // the picture, so it is underneath it whatever the picture box
+                // does with its own bounds.
+                if (backdrop != null) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .drawBehind {
+                                drawImage(
+                                    image = backdrop,
+                                    dstSize = androidx.compose.ui.unit.IntSize(
+                                        size.width.toInt().coerceAtLeast(1),
+                                        size.height.toInt().coerceAtLeast(1)
+                                    ),
+                                    filterQuality = androidx.compose.ui.graphics.FilterQuality.Low
+                                )
+                                drawRect(Color.Black.copy(alpha = 0.42f))
+                            }
+                    )
+                }
                 // The area the picture does not fill is the picture's own frame,
                 // blurred and darkened: one continuous frosted surface with the
                 // status bar above it, never a coloured slab.
@@ -266,7 +274,6 @@ fun ContentPage(
                             } else Modifier
                         )
                         .clip(if (pinned) CutCornerShape(12.dp) else CutCornerShape(16.dp))
-                        .background(Color.Black)
                         .then(
                             if (pinned) Modifier.clickable(
                                 indication = null,

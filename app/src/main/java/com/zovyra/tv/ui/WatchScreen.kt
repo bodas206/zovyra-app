@@ -165,83 +165,39 @@ fun WatchScreen(
         saved = com.zovyra.tv.data.Library.savedIds(context).contains(work.id)
     }
 
-    // One frame of the picture itself, so the surface around a letterboxed
-    // video can be that frame blurred. The host redirects to the media, and the
-    // retriever does not follow redirects, so the final address is resolved
-    // first. If the frame cannot be had, the work's own poster stands in.
-    LaunchedEffect(streams, work.poster) {
+    // The surface around the picture is the work's own artwork, soft and dark:
+    // the poster is an ordinary image the app already trusts, so it cannot be
+    // swallowed by a video surface and it renders on every Android version.
+    LaunchedEffect(work.poster, streams) {
         backdrop = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            var frame: androidx.compose.ui.graphics.ImageBitmap? = null
-            val candidate = streams.firstOrNull()
-            if (candidate != null) {
-                try {
-                    val headers = mutableMapOf<String, String>()
-                    if (candidate.referer.isNotBlank()) headers["Referer"] = candidate.referer
-                    val probe = (java.net.URL(candidate.url).openConnection() as java.net.HttpURLConnection).apply {
-                        instanceFollowRedirects = true
-                        connectTimeout = 15_000
-                        readTimeout = 15_000
-                        setRequestProperty("User-Agent", Http.UA)
-                        if (candidate.referer.isNotBlank()) setRequestProperty("Referer", candidate.referer)
-                    }
-                    probe.connect()
-                    val resolved = probe.url.toString()
-                    probe.disconnect()
-                    val retriever = android.media.MediaMetadataRetriever()
-                    retriever.setDataSource(resolved, headers)
-                    val bitmap = retriever.getFrameAtTime(
-                        3_000_000L,
-                        android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC
-                    )
-                    retriever.release()
-                    frame = bitmap?.let {
-                        val small = android.graphics.Bitmap.createScaledBitmap(
-                            it,
-                            64,
-                            (64f * it.height / it.width).toInt().coerceAtLeast(1),
-                            true
-                        )
-                        small.asImageBitmap()
-                    }
-                    if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) {
-                        android.util.Log.i("ZovyraCI", "frame=" + if (frame != null) "ok" else "none")
-                    }
-                } catch (t: Throwable) {
-                    if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) {
-                        android.util.Log.i("ZovyraCI", "frame=fail " + t.javaClass.simpleName)
-                    }
-                }
-            }
-            if (frame == null && work.poster.isNotBlank()) {
+            var image: androidx.compose.ui.graphics.ImageBitmap? = null
+            if (work.poster.isNotBlank()) {
                 try {
                     val connection = (java.net.URL(Http.encodePath(work.poster)).openConnection()
                         as java.net.HttpURLConnection).apply {
                         connectTimeout = 15_000
                         readTimeout = 15_000
+                        instanceFollowRedirects = true
                         setRequestProperty("User-Agent", Http.UA)
                     }
-                    frame = android.graphics.BitmapFactory.decodeStream(connection.inputStream)
-                        ?.asImageBitmap()
+                    val decoded = android.graphics.BitmapFactory.decodeStream(connection.inputStream)
+                    if (decoded != null) {
+                        val small = android.graphics.Bitmap.createScaledBitmap(
+                            decoded,
+                            48,
+                            (48f * decoded.height / decoded.width).toInt().coerceAtLeast(1),
+                            true
+                        )
+                        image = small.asImageBitmap()
+                    }
                 } catch (t: Throwable) {
-                    frame = null
+                    image = null
                 }
             }
-            frame
-        }
-    }
-
-    // CI only: a small file through the same download path, so the run can
-    // prove the finished file lands in the phone's own Downloads folder.
-    LaunchedEffect(testDownloadUrl) {
-        if (testDownloadUrl.isNotBlank() && com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) {
-            com.zovyra.tv.data.Library.download(
-                context = context,
-                workId = "ci-sample",
-                title = "ZOVYRA sample",
-                poster = "",
-                url = testDownloadUrl,
-                referer = ""
-            ) { }
+            if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) {
+                android.util.Log.i("ZovyraCI", "poster=" + (if (image != null) "ok" else "none"))
+            }
+            image
         }
     }
 
