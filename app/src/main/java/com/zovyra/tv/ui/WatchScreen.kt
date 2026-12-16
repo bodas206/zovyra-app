@@ -3,6 +3,7 @@ package com.zovyra.tv.ui
 import android.view.ViewGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
@@ -34,6 +35,7 @@ import com.zovyra.tv.data.EpisodeRef
 import com.zovyra.tv.data.Http
 import com.zovyra.tv.data.StreamCandidate
 import com.zovyra.tv.data.Work
+import kotlinx.coroutines.launch
 
 /**
  * The picture and the decoder.
@@ -42,6 +44,14 @@ import com.zovyra.tv.data.Work
  * same work is tried silently, which is why a work carries every source's
  * rendition rather than one.
  */
+private fun clockOf(ms: Long): String {
+    val total = (ms / 1000).toInt()
+    val h = total / 3600
+    val m = (total % 3600) / 60
+    val sec = total % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
+}
+
 @Composable
 fun WatchScreen(
     work: Work,
@@ -62,6 +72,10 @@ fun WatchScreen(
     var duration by remember { mutableLongStateOf(0L) }
     var failure by remember { mutableStateOf("") }
     var buffering by remember { mutableStateOf(true) }
+    var showSettings by remember { mutableStateOf(false) }
+    var speed by remember { mutableStateOf(1f) }
+    var downloading by remember { mutableStateOf(false) }
+    var downloadProgress by remember { mutableStateOf(0f) }
 
     val player = remember {
         ExoPlayer.Builder(context).build().apply { playWhenReady = true }
@@ -170,64 +184,47 @@ fun WatchScreen(
     }
 
     Box(Modifier.fillMaxSize()) {
-        PlayerScreen(
+        ContentPage(
             title = work.title,
-            episode = episodes.getOrNull(startEpisode)?.let { "الحلقة " + it.number }.orEmpty(),
-            positionMs = position,
-            durationMs = duration,
+            subtitle = episodes.getOrNull(startEpisode)?.let { "الحلقة " + it.number }.orEmpty(),
+            progress = if (duration > 0) position.toFloat() / duration else 0f,
+            elapsed = clockOf(position),
+            total = clockOf(duration),
+            playing = playing,
             onBack = onBack,
-            onTogglePlay = {
-                if (player.isPlaying) player.pause() else player.play()
-            },
-            episodes = episodes.mapIndexed { i, ep ->
-                Episode(number = ep.number, current = i == startEpisode)
-            },
+            onTogglePlay = { if (player.isPlaying) player.pause() else player.play() },
             onSkip = { delta -> player.seekTo((player.currentPosition + delta).coerceAtLeast(0L)) },
-            onSelectEpisode = { i ->
-                episodes.getOrNull(i)?.let { ep ->
-                    player.pause()
-                    onSelectEpisode(ep)
+            onDownload = {
+                streams.firstOrNull()?.let { candidate ->
+                    downloading = true
+                    downloadProgress = 0f
+                    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                        com.zovyra.tv.data.Library.download(
+                            context = context,
+                            workId = work.id,
+                            title = work.title,
+                            poster = work.poster,
+                            url = candidate.url,
+                            referer = candidate.referer
+                        ) { row ->
+                            downloadProgress = row.progress
+                        }
+                        downloading = false
+                    }
                 }
             },
-            onEnded = {
-                episodes.getOrNull(startEpisode + 1)?.let { onSelectEpisode(it) }
-            },
+            onSettings = { showSettings = true },
             video = {
                 if (streams.isEmpty()) {
-                    androidx.compose.foundation.layout.Column(
+                    androidx.compose.foundation.layout.Box(
                         Modifier.fillMaxSize(),
-                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
-                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+                        contentAlignment = androidx.compose.ui.Alignment.Center
                     ) {
                         androidx.compose.material3.Text(
                             "مفيش تشغيل",
                             color = androidx.compose.ui.graphics.Color.White,
-                            fontSize = 15.sp,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            fontSize = 13.sp
                         )
-                        androidx.compose.foundation.layout.Spacer(Modifier.height(10.dp))
-                        androidx.compose.foundation.layout.Box(
-                            Modifier
-                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                                .background(com.zovyra.tv.ui.theme.Zv.Purple)
-                                .clickable { onRetry() }
-                                .padding(horizontal = 18.dp, vertical = 10.dp)
-                        ) {
-                            androidx.compose.material3.Text("جرّب تاني", color = androidx.compose.ui.graphics.Color.White, fontSize = 13.sp)
-                        }
-                        if (diagnostic.isNotBlank()) {
-                            androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
-                            androidx.compose.material3.Text(
-                                diagnostic,
-                                color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.7f),
-                                fontSize = 10.sp,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                modifier = Modifier.padding(horizontal = 24.dp),
-                                style = androidx.compose.ui.text.TextStyle(
-                                    textDirection = androidx.compose.ui.text.style.TextDirection.Ltr
-                                )
-                            )
-                        }
                     }
                 } else AndroidView(
                     factory = { ctx ->
@@ -243,8 +240,88 @@ fun WatchScreen(
                     },
                     modifier = Modifier.fillMaxSize()
                 )
+            },
+            below = {
+                if (episodes.isNotEmpty()) {
+                    androidx.compose.foundation.lazy.LazyRow(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp)
+                    ) {
+                        items(episodes.size) { index ->
+                            val ep = episodes[index]
+                            val current = index == startEpisode
+                            androidx.compose.foundation.layout.Box(
+                                Modifier
+                                    .height(36.dp)
+                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                                    .background(if (current) com.zovyra.tv.ui.theme.Zv.Purple else com.zovyra.tv.ui.theme.Zv.Surface)
+                                    .clickable { player.pause(); onSelectEpisode(ep) }
+                                    .padding(horizontal = 14.dp),
+                                contentAlignment = androidx.compose.ui.Alignment.Center
+                            ) {
+                                androidx.compose.material3.Text(
+                                    ep.number.toString(),
+                                    color = androidx.compose.ui.graphics.Color.White,
+                                    fontSize = 13.sp
+                                )
+                            }
+                        }
+                    }
+                }
             }
         )
+
+        if (showSettings) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { showSettings = false },
+                confirmButton = {
+                    androidx.compose.material3.Text(
+                        "تمام",
+                        color = com.zovyra.tv.ui.theme.Zv.Purple,
+                        modifier = Modifier
+                            .clickable { showSettings = false }
+                            .padding(8.dp)
+                    )
+                },
+                title = { androidx.compose.material3.Text("إعدادات التشغيل", color = com.zovyra.tv.ui.theme.Zv.Text) },
+                text = {
+                    androidx.compose.foundation.layout.Column {
+                        androidx.compose.material3.Text(
+                            "الجودة: " + (streams.firstOrNull()?.quality?.ifBlank { "تلقائي" } ?: "تلقائي"),
+                            color = com.zovyra.tv.ui.theme.Zv.Muted,
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(vertical = 6.dp)
+                        )
+                        androidx.compose.material3.Text(
+                            "السرعة: " + speed + "x",
+                            color = com.zovyra.tv.ui.theme.Zv.Muted,
+                            fontSize = 13.sp,
+                            modifier = Modifier
+                                .clickable {
+                                    speed = when (speed) {
+                                        1f -> 1.25f
+                                        1.25f -> 1.5f
+                                        1.5f -> 2f
+                                        2f -> 0.75f
+                                        else -> 1f
+                                    }
+                                    player.setPlaybackSpeed(speed)
+                                }
+                                .padding(vertical = 6.dp)
+                        )
+                        androidx.compose.material3.Text(
+                            "الترجمة: مقفولة",
+                            color = com.zovyra.tv.ui.theme.Zv.Muted,
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(vertical = 6.dp)
+                        )
+                    }
+                },
+                containerColor = com.zovyra.tv.ui.theme.Zv.Surface
+            )
+        }
+
         if (streams.isNotEmpty() && buffering && failure.isBlank()) {
             androidx.compose.material3.Text(
                 "بيحاول يشغّل…",
