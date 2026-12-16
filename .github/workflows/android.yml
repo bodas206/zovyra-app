@@ -62,6 +62,14 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Make room for the emulator
+        # The emulator refused to start with "not enough space to create
+        # userdata partition". These images are not needed by this job.
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android/sdk/ndk \
+            /usr/local/share/boost /opt/hostedtoolcache/CodeQL 2>/dev/null || true
+          df -h /
+
       - name: Run it and photograph it
         uses: reactivecircus/android-emulator-runner@v2
         with:
