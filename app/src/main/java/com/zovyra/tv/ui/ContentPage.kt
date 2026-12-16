@@ -298,7 +298,27 @@ fun ContentPage(
         Modifier
             .fillMaxSize()
             .background(Zv.Night)
-
+            .drawBehind {
+                val frame = enlargedBackdrop
+                if (frame != null) {
+                    drawImage(
+                        image = frame,
+                        dstSize = androidx.compose.ui.unit.IntSize(
+                            size.width.toInt().coerceAtLeast(1),
+                            size.height.toInt().coerceAtLeast(1)
+                        ),
+                        filterQuality = androidx.compose.ui.graphics.FilterQuality.Low
+                    )
+                    drawRect(
+                        Brush.verticalGradient(
+                            0f to Color.Black.copy(alpha = 0.30f),
+                            0.18f to Color.Black.copy(alpha = 0.45f),
+                            0.52f to Zv.Night,
+                            1f to Zv.Night
+                        )
+                    )
+                }
+            }
     ) {
         val barInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val sidePad = 0.dp
