@@ -264,6 +264,32 @@ fun WatchScreen(
         }
     }
 
+    // CI only: the honest playback measurement. gfxinfo cannot see frames the
+    // decoder draws, so the player reports its own dropped frames.
+    LaunchedEffect(player) {
+        if (!com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) return@LaunchedEffect
+        var dropped = 0
+        var rendered = 0
+        player.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+            override fun onDroppedVideoFrames(
+                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                droppedFrames: Int,
+                elapsedMs: Long
+            ) {
+                dropped += droppedFrames
+            }
+
+        })
+        while (true) {
+            kotlinx.coroutines.delay(5_000)
+            android.util.Log.i(
+                "ZovyraCI",
+                "playback pos=" + player.currentPosition + " droppedFrames=" + dropped +
+                    " firstFrames=" + rendered + " playing=" + player.isPlaying
+            )
+        }
+    }
+
     LaunchedEffect(player) {
         while (true) {
             position = player.currentPosition.coerceAtLeast(0L)

@@ -233,7 +233,7 @@ fun ContentPage(
                 // The frosted frame is the region's first child: painted before
                 // the picture, so it is underneath it whatever the picture box
                 // does with its own bounds.
-                if (backdrop != null) {
+                if (backdrop != null && pinned) {
                     Box(
                         Modifier
                             .fillMaxSize()
@@ -246,7 +246,7 @@ fun ContentPage(
                                     ),
                                     filterQuality = androidx.compose.ui.graphics.FilterQuality.Low
                                 )
-                                drawRect(Color.Black.copy(alpha = 0.42f))
+                                drawRect(Color.Black.copy(alpha = 0.62f))
                             }
                     )
                 }
@@ -273,7 +273,7 @@ fun ContentPage(
                                 android.util.Log.i("ZovyraCI", "pictureBox=" + it.height)
                             } else Modifier
                         )
-                        .clip(if (pinned) CutCornerShape(12.dp) else CutCornerShape(16.dp))
+                        .clip(if (pinned) CutCornerShape(12.dp) else RoundedCornerShape(18.dp))
                         .then(
                             if (pinned) Modifier.clickable(
                                 indication = null,
