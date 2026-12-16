@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.Brush
@@ -115,6 +116,17 @@ fun ContentPage(
         // the same surface, not a band laid on top of the app.
         val headerH = barInset + topPad + videoH + bottomPad
         val pageHeight = maxHeight
+        val frosted: Brush? = backdrop?.let { image ->
+            remember(image) {
+                androidx.compose.ui.graphics.ShaderBrush(
+                    android.graphics.BitmapShader(
+                        image.asAndroidBitmap(),
+                        android.graphics.Shader.TileMode.CLAMP,
+                        android.graphics.Shader.TileMode.CLAMP
+                    )
+                )
+            }
+        }
 
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             Spacer(Modifier.height(headerH))
@@ -205,7 +217,7 @@ fun ContentPage(
                     .fillMaxWidth()
                     .padding(horizontal = sidePad)
                     .height(regionH)
-                    .background(Color(0xFF07050C))
+                    .background(frosted ?: androidx.compose.ui.graphics.SolidColor(Color(0xFF07050C)))
             ) {
                 // The area the picture does not fill is the picture's own frame,
                 // blurred and darkened: one continuous frosted surface with the
@@ -220,17 +232,7 @@ fun ContentPage(
                     }
                 }
                 if (backdrop != null) {
-                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                        drawImage(
-                            image = backdrop,
-                            dstSize = androidx.compose.ui.unit.IntSize(
-                                size.width.toInt().coerceAtLeast(1),
-                                size.height.toInt().coerceAtLeast(1)
-                            ),
-                            filterQuality = androidx.compose.ui.graphics.FilterQuality.Low
-                        )
-                    }
-                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.30f)))
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.28f)))
                 }
                 Box(
                     Modifier
