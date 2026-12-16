@@ -34,7 +34,14 @@ class MainActivity : ComponentActivity() {
                         intent?.getStringExtra("stream_url") else null
                     val demoReferer = if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS)
                         intent?.getStringExtra("stream_referer") else null
-                    App(demoQuery = demo, demoStreamUrl = demoStream, demoStreamReferer = demoReferer)
+                    val autoOpen = if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS)
+                        intent?.getBooleanExtra("autoopen", false) ?: false else false
+                    App(
+                        demoQuery = demo,
+                        demoStreamUrl = demoStream,
+                        demoStreamReferer = demoReferer,
+                        demoAutoOpen = autoOpen
+                    )
                 }
             }
         }

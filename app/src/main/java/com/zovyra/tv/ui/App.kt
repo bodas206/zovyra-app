@@ -25,7 +25,8 @@ import kotlinx.coroutines.launch
 fun App(
     demoQuery: String? = null,
     demoStreamUrl: String? = null,
-    demoStreamReferer: String? = null
+    demoStreamReferer: String? = null,
+    demoAutoOpen: Boolean = false
 ) {
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
     var query by remember { mutableStateOf("") }
@@ -78,6 +79,9 @@ fun App(
                         )
                     }
                 }
+                // A CI run can walk straight from the results into the player:
+                // no taps, no second launch, no handoff to get wrong.
+                if (demoAutoOpen) open(first)
                 resolved?.errors?.takeIf { it.isNotEmpty() }?.let {
                     android.util.Log.i("ZovyraCI", "resolve_errors=" + it.joinToString(" | "))
                 }
