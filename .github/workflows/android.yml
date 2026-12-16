@@ -75,17 +75,22 @@ jobs:
             mkdir -p screens
             adb install -r out/zovyra.apk
             adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity
-            sleep 12
+            # The first frame needs a real window and an input channel; without
+            # this wait the taps are dropped and the app looks untouched.
+            sleep 30
+            adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' > screens/focus-0.txt || true
             adb exec-out screencap -p > screens/01-one-screen.png
             SIZE=$(adb shell wm size | tr -d '\r' | awk '{print $3}')
             W=${SIZE%x*}; H=${SIZE#*x}
             echo "device ${W}x${H}"
             # The search field sits at 47% of the height on the one screen.
             adb shell input tap $((W/2)) $((H*47/100))
-            sleep 4
+            sleep 6
+            adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' > screens/focus-1.txt || true
             adb exec-out screencap -p > screens/02-search-empty.png
             adb shell input text "love"
-            sleep 18
+            sleep 25
+            adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' > screens/focus-2.txt || true
             adb exec-out screencap -p > screens/03-results.png
             # First result card, a little under the field.
             adb shell input tap $((W/2)) $((H*30/100))
