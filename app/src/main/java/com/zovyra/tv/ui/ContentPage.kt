@@ -76,6 +76,7 @@ fun ContentPage(
     buffered: Float = 0f,
     pinned: Boolean = false,
     backdrop: ImageBitmap? = null,
+    videoAspect: Float = 16f / 9f,
     meta: String = "",
     episodes: List<com.zovyra.tv.data.EpisodeRef> = emptyList(),
     currentEpisode: Int = -1,
@@ -106,7 +107,10 @@ fun ContentPage(
         val topPad = if (pinned) 0.dp else 10.dp
         val bottomPad = if (pinned) 0.dp else 10.dp
         val videoW = maxWidth - sidePad * 2
-        val videoH = videoW * 9f / 16f
+        val pictureH = (videoW / if (videoAspect > 0f) videoAspect else 16f / 9f)
+            .coerceAtMost(maxHeight * 0.62f)
+        val regionH = if (pinned) maxOf(pictureH, maxHeight * 0.30f) else pictureH
+        val videoH = regionH
         // The picture runs under the status bar; the bar is a frosted slice of
         // the same surface, not a band laid on top of the app.
         val headerH = barInset + topPad + videoH + bottomPad
@@ -216,15 +220,8 @@ fun ContentPage(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = sidePad)
-                    .height(videoH)
-                    .clip(if (pinned) CutCornerShape(12.dp) else CutCornerShape(16.dp))
-                    .background(Color.Black)
-                    .then(
-                        if (pinned) Modifier.clickable(
-                            indication = null,
-                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                        ) { controls = !controls } else Modifier
-                    )
+                    .height(regionH)
+                    .background(Color(0xFF07050C))
             ) {
                 // The area the picture does not fill is the picture's own frame,
                 // blurred and darkened: one continuous frosted surface with the
@@ -241,6 +238,20 @@ fun ContentPage(
                     )
                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
                 }
+                Box(
+                    Modifier
+                        .align(Alignment.Center)
+                        .fillMaxWidth()
+                        .height(pictureH)
+                        .clip(if (pinned) CutCornerShape(12.dp) else CutCornerShape(16.dp))
+                        .background(Color.Black)
+                        .then(
+                            if (pinned) Modifier.clickable(
+                                indication = null,
+                                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                            ) { controls = !controls } else Modifier
+                        )
+                ) {
                 video()
 
                 val shown = !pinned || controls
@@ -339,14 +350,6 @@ fun ContentPage(
                     }
                 }
 
-                if (barInset > 0.dp) {
-                    Box(
-                        Modifier
-                            .align(Alignment.TopCenter)
-                            .fillMaxWidth()
-                            .height(barInset)
-                            .background(Color.Black.copy(alpha = 0.55f))
-                    )
                 }
             }
         }

@@ -83,6 +83,7 @@ fun WatchScreen(
     var showSettings by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(startPinned) }
     var bufferedMs by remember { mutableLongStateOf(0L) }
+    var videoAspect by remember { mutableStateOf(16f / 9f) }
     var backdrop by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var saved by remember { mutableStateOf(false) }
     val activity = context as? android.app.Activity
@@ -287,6 +288,10 @@ fun WatchScreen(
         while (true) {
             position = player.currentPosition.coerceAtLeast(0L)
             bufferedMs = player.bufferedPosition.coerceAtLeast(0L)
+            val size = player.videoSize
+            if (size.width > 0 && size.height > 0) {
+                videoAspect = size.width.toFloat() / size.height.toFloat()
+            }
             duration = player.duration.coerceAtLeast(0L)
             playing = player.isPlaying
             kotlinx.coroutines.delay(400)
@@ -309,6 +314,7 @@ fun WatchScreen(
             onSettings = { showSettings = true },
             pinned = expanded,
             backdrop = backdrop,
+            videoAspect = videoAspect,
             meta = listOf(
                 work.year,
                 when (work.kind) {
