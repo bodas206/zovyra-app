@@ -3,6 +3,8 @@ package com.zovyra.tv.ui
 import android.view.ViewGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -63,7 +65,9 @@ fun WatchScreen(
     onSelectEpisode: (EpisodeRef) -> Unit,
     onNeedsStreams: (EpisodeRef) -> Unit,
     onRetry: () -> Unit = {},
-    autoDownload: Boolean = false
+    autoDownload: Boolean = false,
+    related: List<Pair<String, androidx.compose.ui.graphics.ImageBitmap?>> = emptyList(),
+    onOpenRelated: (Int) -> Unit = {}
 ) {
     val context = LocalContext.current
     var index by remember(streams) { mutableStateOf(0) }
@@ -242,6 +246,62 @@ fun WatchScreen(
                 )
             },
             below = {
+                if (related.isNotEmpty()) {
+                    androidx.compose.material3.Text(
+                        "ممكن تشوف كمان",
+                        color = com.zovyra.tv.ui.theme.Zv.Text,
+                        fontSize = 14.sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp)
+                    )
+                    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                        columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                            start = 12.dp, end = 12.dp, bottom = 24.dp
+                        ),
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(related.size) { index ->
+                            val row = related[index]
+                            androidx.compose.foundation.layout.Column(
+                                Modifier
+                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                                    .clickable { onOpenRelated(index) },
+                                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+                            ) {
+                                androidx.compose.foundation.layout.Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .aspectRatio(0.7f)
+                                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                                        .background(com.zovyra.tv.ui.theme.Zv.Surface)
+                                ) {
+                                    val poster = row.second
+                                    if (poster != null) {
+                                        androidx.compose.foundation.Image(
+                                            bitmap = poster,
+                                            contentDescription = row.first,
+                                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                androidx.compose.material3.Text(
+                                    row.first,
+                                    color = com.zovyra.tv.ui.theme.Zv.Text,
+                                    fontSize = 12.sp,
+                                    maxLines = 2,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                }
                 if (episodes.isNotEmpty()) {
                     androidx.compose.foundation.lazy.LazyRow(
                         Modifier.fillMaxWidth(),

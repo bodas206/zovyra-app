@@ -297,6 +297,14 @@ fun App(
                 }
             },
             autoDownload = autoDownload,
+            related = results
+                .filter { it.id != current.work.id }
+                .take(12)
+                .map { it.title to posters[it.poster.ifBlank { resolvedPosters[it.id].orEmpty() }] },
+            onOpenRelated = { index ->
+                val others = results.filter { it.id != current.work.id }.take(12)
+                others.getOrNull(index)?.let { open(it) }
+            },
             onNeedsStreams = {},
             onRetry = {
                 loading = true

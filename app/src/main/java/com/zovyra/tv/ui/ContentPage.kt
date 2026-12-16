@@ -138,10 +138,15 @@ fun ContentPage(
                     )
                 }
                 Spacer(Modifier.height(4.dp))
-                Row(Modifier.fillMaxWidth()) {
-                    Text(elapsed, color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp)
-                    Spacer(Modifier.weight(1f))
-                    Text(total, color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp)
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalLayoutDirection provides
+                        androidx.compose.ui.unit.LayoutDirection.Ltr
+                ) {
+                    Row(Modifier.fillMaxWidth()) {
+                        Text(elapsed, color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text(total, color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp)
+                    }
                 }
             }
         }
