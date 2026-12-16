@@ -220,16 +220,17 @@ fun ContentPage(
                     }
                 }
                 if (backdrop != null) {
-                    Image(
-                        bitmap = backdrop,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .blur(24.dp)
-                            .alpha(0.95f)
-                    )
-                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                        drawImage(
+                            image = backdrop,
+                            dstSize = androidx.compose.ui.unit.IntSize(
+                                size.width.toInt().coerceAtLeast(1),
+                                size.height.toInt().coerceAtLeast(1)
+                            ),
+                            filterQuality = androidx.compose.ui.graphics.FilterQuality.Low
+                        )
+                    }
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.30f)))
                 }
                 Box(
                     Modifier

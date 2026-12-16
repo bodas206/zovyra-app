@@ -194,7 +194,15 @@ fun WatchScreen(
                         android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC
                     )
                     retriever.release()
-                    frame = bitmap?.asImageBitmap()
+                    frame = bitmap?.let {
+                        val small = android.graphics.Bitmap.createScaledBitmap(
+                            it,
+                            64,
+                            (64f * it.height / it.width).toInt().coerceAtLeast(1),
+                            true
+                        )
+                        small.asImageBitmap()
+                    }
                     if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) {
                         android.util.Log.i("ZovyraCI", "frame=" + if (frame != null) "ok" else "none")
                     }
