@@ -91,6 +91,20 @@ object Catalog {
             ), results.mapNotNull { it.second })
     }
 
+    /**
+     * The artwork for a work, from whichever source has one. A listing row
+     * often carries no image; the work's own page nearly always does, so this
+     * asks the detail page before anyone is shown a generated cover.
+     */
+    suspend fun posterOf(work: Work): String? = withContext(Dispatchers.IO) {
+        work.rows.map { row ->
+            async {
+                val provider = providerOf(row.source) ?: return@async null
+                runCatching { provider.detail(row).poster }.getOrNull()?.takeIf { it.isNotBlank() }
+            }
+        }.awaitAll().firstOrNull { !it.isNullOrBlank() }
+    }
+
     /** Every episode of a series, oldest first, one entry per episode number. */
     suspend fun episodes(work: Work): List<EpisodeRef> = withContext(Dispatchers.IO) {
         val rows = work.rows.filter { it.kind == Work.Kind.SERIES }.ifEmpty { work.rows }

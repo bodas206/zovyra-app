@@ -33,6 +33,8 @@ fun App(
     var recent by remember { mutableStateOf<List<String>>(emptyList()) }
     var diagnostic by remember { mutableStateOf("") }
     var posters by remember { mutableStateOf<Map<String, androidx.compose.ui.graphics.ImageBitmap>>(emptyMap()) }
+    // Artwork found on a work's own page when its listing row had none.
+    var resolvedPosters by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val scope = rememberCoroutineScope()
     var searchJob by remember { mutableStateOf<Job?>(null) }
 
@@ -69,6 +71,16 @@ fun App(
                 }
             }
             posters = emptyMap()
+            // Rows without artwork: ask the work's page for it, once per work.
+            outcome.works.filter { it.poster.isBlank() }.take(16).forEach { work ->
+                launch {
+                    val url = Catalog.posterOf(work)
+                    if (!url.isNullOrBlank()) {
+                        resolvedPosters = resolvedPosters + (work.id to url)
+                        Posters.load(url)?.let { bitmap -> posters = posters + (url to bitmap) }
+                    }
+                }
+            }
             outcome.works.mapNotNull { it.poster.takeIf { url -> url.isNotBlank() } }
                 .distinct().take(24).forEach { url ->
                     launch {
@@ -159,7 +171,7 @@ fun App(
                 com.zovyra.tv.ui.Work(
                     title = work.title,
                     fact = work.year.ifBlank { if (work.kind == Work.Kind.SERIES) "مسلسل" else "" },
-                    poster = posters[work.poster]
+                    poster = posters[work.poster.ifBlank { resolvedPosters[work.id].orEmpty() }]
                 )
             },
             onBack = { screen = Screen.Home },
