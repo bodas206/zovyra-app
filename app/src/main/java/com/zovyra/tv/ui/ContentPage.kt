@@ -109,7 +109,7 @@ fun ContentPage(
         val videoW = maxWidth - sidePad * 2
         val pictureH = (videoW / if (videoAspect > 0f) videoAspect else 16f / 9f)
             .coerceAtMost(maxHeight * 0.62f)
-        val regionH = if (pinned) maxOf(pictureH, maxHeight * 0.30f) else pictureH
+        val regionH = if (pinned) pictureH + 88.dp else pictureH
         val videoH = regionH
         // The picture runs under the status bar; the bar is a frosted slice of
         // the same surface, not a band laid on top of the app.
@@ -123,30 +123,14 @@ fun ContentPage(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            title,
-                            color = Zv.Text,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Black,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        Spacer(Modifier.size(8.dp))
-                        Row(
-                            Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Zv.Surface)
-                                .clickable { onSettings() }
-                                .padding(horizontal = 9.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("\u2139", color = Zv.Purple, fontSize = 12.sp)
-                            Spacer(Modifier.size(4.dp))
-                            Text("\u0645\u0639\u0644\u0648\u0645\u0627\u062a", color = Zv.Text, fontSize = 11.sp)
-                        }
-                    }
+                    Text(
+                        title,
+                        color = Zv.Text,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Black,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     if (meta.isNotBlank()) {
                         Text(
                             meta,
