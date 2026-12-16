@@ -76,6 +76,14 @@ fun ContentPage(
     buffered: Float = 0f,
     pinned: Boolean = false,
     backdrop: ImageBitmap? = null,
+    meta: String = "",
+    episodes: List<com.zovyra.tv.data.EpisodeRef> = emptyList(),
+    currentEpisode: Int = -1,
+    onSelectEpisode: (com.zovyra.tv.data.EpisodeRef) -> Unit = {},
+    onShare: () -> Unit = {},
+    onSave: () -> Unit = {},
+    saved: Boolean = false,
+    onViewDownloads: () -> Unit = {},
     onExpand: () -> Unit = {},
     video: @Composable () -> Unit,
     below: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
@@ -106,33 +114,90 @@ fun ContentPage(
 
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             Spacer(Modifier.height(headerH))
-            // The title and the actions share one row, so the space beside the
-            // title carries the controls instead of standing empty.
             Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        title,
-                        color = Zv.Text,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Black,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (subtitle.isNotBlank()) {
-                        Text(
-                            subtitle,
-                            color = Zv.Muted,
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(top = 2.dp)
-                        )
+                Text(
+                    title,
+                    color = Zv.Text,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Spacer(Modifier.size(10.dp))
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Zv.Surface)
+                        .clickable { onSettings() }
+                        .padding(horizontal = 9.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("\u2139", color = Zv.Purple, fontSize = 13.sp)
+                    Spacer(Modifier.size(4.dp))
+                    Text("\u0645\u0639\u0644\u0648\u0645\u0627\u062a", color = Zv.Text, fontSize = 11.sp)
+                }
+            }
+
+            if (meta.isNotBlank()) {
+                Text(
+                    meta,
+                    color = Zv.Muted,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 5.dp)
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+            // Bare icons, and only the ones that do something.
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                IconAction("\u2935", "\u062A\u062D\u0645\u064A\u0644", onDownload)
+                IconAction("\u2139", "\u0645\u0639\u0644\u0648\u0645\u0627\u062A", onSettings)
+            }
+
+            if (episodes.isNotEmpty()) {
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    "\u0627\u0644\u062D\u0644\u0642\u0627\u062A",
+                    color = Zv.Text,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Black,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                )
+                androidx.compose.foundation.lazy.LazyRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp)
+                ) {
+                    items(episodes.size) { index ->
+                        val ep = episodes[index]
+                        val current = index == currentEpisode
+                        Box(
+                            Modifier
+                                .height(40.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (current) Zv.Purple else Zv.Surface)
+                                .clickable { if (!current) onSelectEpisode(ep) }
+                                .padding(horizontal = 16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                ep.number.toString().padStart(2, '0'),
+                                color = if (current) Color.White else Zv.Text,
+                                fontSize = 13.sp,
+                                fontWeight = if (current) FontWeight.Black else FontWeight.Medium
+                            )
+                        }
                     }
                 }
-                Spacer(Modifier.size(10.dp))
-                IconAction("⤓", "تحميل", onDownload)
-                IconAction("⚙", "إعدادات", onSettings)
             }
 
             Spacer(Modifier.height(16.dp))
@@ -302,6 +367,23 @@ fun Scrub(progress: Float, buffered: Float, height: Dp = 4.dp, faint: Boolean = 
             Modifier.fillMaxWidth(played).height(height)
                 .background(Zv.Purple.copy(alpha = if (faint) 0.55f else 1f))
         )
+    }
+}
+
+/** An action carries its icon and its word together: neither alone. */
+@Composable
+private fun ActionPill(glyph: String, label: String, onClick: () -> Unit, active: Boolean = false) {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (active) Zv.Purple.copy(alpha = 0.22f) else Zv.Surface)
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(glyph, color = if (active) Zv.Purple else Zv.Text, fontSize = 13.sp)
+        Spacer(Modifier.size(6.dp))
+        Text(label, color = if (active) Zv.Purple else Zv.Text, fontSize = 11.sp, fontWeight = FontWeight.Medium)
     }
 }
 

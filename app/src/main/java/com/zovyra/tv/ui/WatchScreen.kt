@@ -68,6 +68,7 @@ fun WatchScreen(
     onNeedsStreams: (EpisodeRef) -> Unit,
     onRetry: () -> Unit = {},
     autoDownload: Boolean = false,
+    onViewDownloads: () -> Unit = {},
     startPinned: Boolean = false,
     related: List<Pair<String, androidx.compose.ui.graphics.ImageBitmap?>> = emptyList(),
     onOpenRelated: (Int) -> Unit = {}
@@ -83,6 +84,7 @@ fun WatchScreen(
     var expanded by remember { mutableStateOf(startPinned) }
     var bufferedMs by remember { mutableLongStateOf(0L) }
     var backdrop by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    var saved by remember { mutableStateOf(false) }
     val activity = context as? android.app.Activity
     var speed by remember { mutableStateOf(1f) }
     var downloading by remember { mutableStateOf(false) }
@@ -113,6 +115,10 @@ fun WatchScreen(
         player.setMediaSource(source)
         player.prepare()
         player.play()
+    }
+
+    LaunchedEffect(work.id) {
+        saved = com.zovyra.tv.data.Library.savedIds(context).contains(work.id)
     }
 
     // One frame of the picture itself, grabbed once, so the surface around a
@@ -244,6 +250,33 @@ fun WatchScreen(
             onSettings = { showSettings = true },
             pinned = expanded,
             backdrop = backdrop,
+            meta = listOf(
+                work.year,
+                when (work.kind) {
+                    Work.Kind.SERIES -> "مسلسل"
+                    Work.Kind.MOVIE -> "فيلم"
+                    else -> ""
+                },
+                if (episodes.isNotEmpty()) episodes.size.toString() + " حلقة" else ""
+            ).filter { it.isNotBlank() }.joinToString(" · "),
+            episodes = if (work.kind == Work.Kind.SERIES && episodes.size > 1) episodes else emptyList(),
+            currentEpisode = startEpisode,
+            onSelectEpisode = onSelectEpisode,
+            saved = saved,
+            onSave = {
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                    val now = com.zovyra.tv.data.Library.toggleSaved(context, work.id)
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { saved = now }
+                }
+            },
+            onShare = {
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(android.content.Intent.EXTRA_TEXT, work.title)
+                }
+                context.startActivity(android.content.Intent.createChooser(send, "مشاركة"))
+            },
+            onViewDownloads = onViewDownloads,
             onExpand = { expanded = !expanded },
             video = {
                 if (streams.isEmpty()) {
@@ -324,33 +357,6 @@ fun WatchScreen(
                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                     modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                        }
-                    }
-                }
-                if (episodes.isNotEmpty()) {
-                    androidx.compose.foundation.lazy.LazyRow(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp)
-                    ) {
-                        items(episodes.size) { index ->
-                            val ep = episodes[index]
-                            val current = index == startEpisode
-                            androidx.compose.foundation.layout.Box(
-                                Modifier
-                                    .height(36.dp)
-                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
-                                    .background(if (current) com.zovyra.tv.ui.theme.Zv.Purple else com.zovyra.tv.ui.theme.Zv.Surface)
-                                    .clickable { player.pause(); onSelectEpisode(ep) }
-                                    .padding(horizontal = 14.dp),
-                                contentAlignment = androidx.compose.ui.Alignment.Center
-                            ) {
-                                androidx.compose.material3.Text(
-                                    ep.number.toString(),
-                                    color = androidx.compose.ui.graphics.Color.White,
-                                    fontSize = 13.sp
                                 )
                             }
                         }

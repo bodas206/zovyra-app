@@ -296,6 +296,7 @@ fun App(
             startEpisode = current.startIndex,
             diagnostic = diagnostic,
             startPinned = demoPinned,
+            onViewDownloads = { screen = Screen.Downloads },
             onBack = { screen = Screen.Results },
             onSelectEpisode = { episode ->
                 loading = true

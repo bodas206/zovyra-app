@@ -81,6 +81,31 @@ object Library {
         historyFile(context).writeText(array.toString())
     }
 
+    private fun listFile(context: Context) = File(context.filesDir, "saved.json")
+
+    /** The works the viewer put on their own list. */
+    suspend fun savedIds(context: Context): Set<String> = withContext(Dispatchers.IO) {
+        try {
+            val array = JSONArray(listFile(context).readText())
+            (0 until array.length()).map { array.getString(it) }.toSet()
+        } catch (t: Throwable) {
+            emptySet()
+        }
+    }
+
+    /** Put a work on the list, or take it off. Returns the new state. */
+    suspend fun toggleSaved(context: Context, workId: String): Boolean = withContext(Dispatchers.IO) {
+        val current = savedIds(context).toMutableSet()
+        val nowSaved = if (!current.add(workId)) {
+            current.remove(workId)
+            false
+        } else true
+        val array = JSONArray()
+        current.forEach { array.put(it) }
+        listFile(context).writeText(array.toString())
+        nowSaved
+    }
+
     suspend fun downloads(context: Context): List<Downloaded> = withContext(Dispatchers.IO) {
         val file = downloadsFile(context)
         if (!file.exists()) return@withContext emptyList()
