@@ -98,7 +98,18 @@ jobs:
             adb exec-out screencap -p > screens/04-player.png
             adb logcat -d > screens/logcat.txt || true
 
-            # 4. Back out of the player, then out of the app.
+            # 4. Downloads and history, opened directly, with whatever the run
+            # has actually produced on the device.
+            adb shell am force-stop com.zovyra.beta
+            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e screen downloads
+            sleep 8
+            adb exec-out screencap -p > screens/06-downloads.png
+            adb shell am force-stop com.zovyra.beta
+            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e screen history
+            sleep 8
+            adb exec-out screencap -p > screens/07-history.png
+
+            # 5. Back out of the player, then out of the app.
             adb shell input keyevent KEYCODE_BACK
             sleep 5
             adb exec-out screencap -p > screens/05-after-back.png

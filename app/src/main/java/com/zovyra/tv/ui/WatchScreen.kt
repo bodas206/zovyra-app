@@ -52,7 +52,8 @@ fun WatchScreen(
     onBack: () -> Unit,
     onSelectEpisode: (EpisodeRef) -> Unit,
     onNeedsStreams: (EpisodeRef) -> Unit,
-    onRetry: () -> Unit = {}
+    onRetry: () -> Unit = {},
+    autoDownload: Boolean = false
 ) {
     val context = LocalContext.current
     var index by remember(streams) { mutableStateOf(0) }
@@ -94,6 +95,23 @@ fun WatchScreen(
         player.setMediaSource(source)
         player.prepare()
         player.play()
+    }
+
+    // CI only: save the stream that is playing, so the downloads screen has a
+    // real file in it rather than a promise.
+    LaunchedEffect(streams, autoDownload) {
+        if (autoDownload) {
+            streams.firstOrNull()?.let { candidate ->
+                com.zovyra.tv.data.Library.download(
+                    context = context,
+                    workId = work.id,
+                    title = work.title,
+                    poster = work.poster,
+                    url = candidate.url,
+                    referer = candidate.referer
+                ) { }
+            }
+        }
     }
 
     LaunchedEffect(streams) {

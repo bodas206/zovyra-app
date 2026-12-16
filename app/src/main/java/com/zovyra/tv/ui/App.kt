@@ -26,7 +26,9 @@ fun App(
     demoQuery: String? = null,
     demoStreamUrl: String? = null,
     demoStreamReferer: String? = null,
-    demoAutoOpen: Boolean = false
+    demoAutoOpen: Boolean = false,
+    demoScreen: String? = null,
+    autoDownload: Boolean = false
 ) {
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
     var query by remember { mutableStateOf("") }
@@ -126,6 +128,15 @@ fun App(
             loading = false
             diagnostic = streams.errors.joinToString(" · ")
             screen = Screen.Watch(work, streams.candidates, display, allEpisodes, 0)
+        }
+    }
+
+    // A CI run can open a library screen directly, so downloads and history can
+    // be photographed with real content in them.
+    androidx.compose.runtime.LaunchedEffect(demoScreen) {
+        when (demoScreen) {
+            "downloads" -> screen = Screen.Downloads
+            "history" -> screen = Screen.History
         }
     }
 
@@ -285,6 +296,7 @@ fun App(
                     )
                 }
             },
+            autoDownload = autoDownload,
             onNeedsStreams = {},
             onRetry = {
                 loading = true
