@@ -28,6 +28,7 @@ fun App(
     demoStreamReferer: String? = null,
     demoAutoOpen: Boolean = false,
     demoPinned: Boolean = false,
+    testDownloadUrl: String = "",
     demoScreen: String? = null,
     autoDownload: Boolean = false
 ) {
@@ -296,6 +297,7 @@ fun App(
             startEpisode = current.startIndex,
             diagnostic = diagnostic,
             startPinned = demoPinned,
+            testDownloadUrl = testDownloadUrl,
             onViewDownloads = { screen = Screen.Downloads },
             onBack = { screen = Screen.Results },
             onSelectEpisode = { episode ->

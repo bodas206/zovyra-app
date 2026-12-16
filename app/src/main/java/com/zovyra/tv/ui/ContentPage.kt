@@ -226,6 +226,15 @@ fun ContentPage(
                 // The area the picture does not fill is the picture's own frame,
                 // blurred and darkened: one continuous frosted surface with the
                 // status bar above it, never a coloured slab.
+                if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) {
+                    androidx.compose.runtime.SideEffect {
+                        android.util.Log.i(
+                            "ZovyraCI",
+                            "backdrop=" + (if (backdrop != null) "present" else "null") +
+                                " region=" + regionH.value.toInt() + " picture=" + pictureH.value.toInt()
+                        )
+                    }
+                }
                 if (backdrop != null) {
                     Image(
                         bitmap = backdrop,

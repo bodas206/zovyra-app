@@ -69,6 +69,7 @@ fun WatchScreen(
     onRetry: () -> Unit = {},
     autoDownload: Boolean = false,
     onViewDownloads: () -> Unit = {},
+    testDownloadUrl: String = "",
     startPinned: Boolean = false,
     related: List<Pair<String, androidx.compose.ui.graphics.ImageBitmap?>> = emptyList(),
     onOpenRelated: (Int) -> Unit = {}
@@ -218,6 +219,21 @@ fun WatchScreen(
                 }
             }
             frame
+        }
+    }
+
+    // CI only: a small file through the same download path, so the run can
+    // prove the finished file lands in the phone's own Downloads folder.
+    LaunchedEffect(testDownloadUrl) {
+        if (testDownloadUrl.isNotBlank() && com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) {
+            com.zovyra.tv.data.Library.download(
+                context = context,
+                workId = "ci-sample",
+                title = "ZOVYRA sample",
+                poster = "",
+                url = testDownloadUrl,
+                referer = ""
+            ) { }
         }
     }
 

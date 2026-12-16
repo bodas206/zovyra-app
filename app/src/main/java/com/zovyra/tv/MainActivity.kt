@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
                         intent?.getBooleanExtra("autodownload", false) ?: false else false
                     App(
                 demoPinned = intent.getBooleanExtra("pinned", false),
+                testDownloadUrl = intent.getStringExtra("testdownload") ?: "",
                         demoScreen = demoScreen,
                         autoDownload = autoDownload,
                         demoQuery = demo,
