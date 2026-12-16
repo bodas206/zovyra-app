@@ -34,6 +34,7 @@ fun App(
     var loading by remember { mutableStateOf(false) }
     var recent by remember { mutableStateOf<List<String>>(emptyList()) }
     var diagnostic by remember { mutableStateOf("") }
+    var autoOpenId by remember { mutableStateOf<String?>(null) }
     var posters by remember { mutableStateOf<Map<String, androidx.compose.ui.graphics.ImageBitmap>>(emptyMap()) }
     // Artwork found on a work's own page when its listing row had none.
     var resolvedPosters by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
@@ -81,7 +82,7 @@ fun App(
                 }
                 // A CI run can walk straight from the results into the player:
                 // no taps, no second launch, no handoff to get wrong.
-                if (demoAutoOpen) open(first)
+                if (demoAutoOpen) autoOpenId = first.id
                 resolved?.errors?.takeIf { it.isNotEmpty() }?.let {
                     android.util.Log.i("ZovyraCI", "resolve_errors=" + it.joinToString(" | "))
                 }
@@ -125,6 +126,15 @@ fun App(
             loading = false
             diagnostic = streams.errors.joinToString(" · ")
             screen = Screen.Watch(work, streams.candidates, display, allEpisodes, 0)
+        }
+    }
+
+    // A CI run walks from the results into the player by itself.
+    androidx.compose.runtime.LaunchedEffect(autoOpenId, results) {
+        val id = autoOpenId ?: return@LaunchedEffect
+        results.firstOrNull { it.id == id }?.let { work ->
+            autoOpenId = null
+            open(work)
         }
     }
 
