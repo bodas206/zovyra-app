@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Image
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -104,6 +105,124 @@ fun ContentPage(
         }
     }
 
+    if (pinned) {
+        // Player 2: a black screen with a soft purple glow behind a centred
+        // picture, controls over it, straight edges everywhere. Nothing pinned
+        // to the top, nothing rounded, nothing cut.
+        BoxWithConstraints(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .drawBehind {
+                    drawRect(
+                        Brush.radialGradient(
+                            colors = listOf(Zv.Purple.copy(alpha = 0.22f), Color.Transparent),
+                            center = Offset(size.width * 0.5f, size.height * 0.42f),
+                            radius = size.width * 0.95f
+                        )
+                    )
+                }
+        ) {
+            val pictureW = maxWidth
+            val pictureH = (pictureW / if (videoAspect > 0f) videoAspect else 16f / 9f)
+                .coerceAtMost(maxHeight * 0.86f)
+            Box(
+                Modifier
+                    .align(Alignment.Center)
+                    .fillMaxWidth()
+                    .height(pictureH)
+                    .clickable(
+                        indication = null,
+                        interactionSource = remember {
+                            androidx.compose.foundation.interaction.MutableInteractionSource()
+                        }
+                    ) { controls = !controls }
+            ) {
+                video()
+
+                val shown = controls
+                Box(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(84.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Black.copy(alpha = 0.72f), Color.Transparent)
+                            )
+                        )
+                )
+                if (shown) Row(
+                    Modifier.fillMaxWidth().padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "\u2304",
+                        color = Color.White.copy(alpha = 0.94f),
+                        fontSize = 22.sp,
+                        modifier = Modifier
+                            .clickable { onBack() }
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        "\u2935",
+                        color = Color.White.copy(alpha = 0.94f),
+                        fontSize = 17.sp,
+                        modifier = Modifier
+                            .clickable { onDownload() }
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                    Text(
+                        "\u2921",
+                        color = Color.White.copy(alpha = 0.94f),
+                        fontSize = 15.sp,
+                        modifier = Modifier
+                            .clickable { onExpand() }
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+                if (shown) Box(
+                    Modifier.align(Alignment.Center),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        Modifier
+                            .size(52.dp)
+                            .clip(RoundedCornerShape(26.dp))
+                            .background(Zv.Purple)
+                            .clickable { onTogglePlay() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(if (playing) "\u275A\u275A" else "\u25B6", color = Color.White, fontSize = 18.sp)
+                    }
+                }
+                Column(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Scrub(progress = progress, buffered = buffered, height = 4.dp)
+                    if (shown) {
+                        Spacer(Modifier.height(4.dp))
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            androidx.compose.ui.platform.LocalLayoutDirection provides
+                                androidx.compose.ui.unit.LayoutDirection.Ltr
+                        ) {
+                            Row(Modifier.fillMaxWidth()) {
+                                Text(elapsed, color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp)
+                                Spacer(Modifier.weight(1f))
+                                Text(total, color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -111,13 +230,18 @@ fun ContentPage(
 
     ) {
         val barInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        val sidePad = if (pinned) 0.dp else 12.dp
+        val sidePad = 0.dp
         val topPad = if (pinned) 0.dp else 10.dp
         val bottomPad = if (pinned) 0.dp else 10.dp
         val videoW = maxWidth - sidePad * 2
         val pictureH = (videoW / if (videoAspect > 0f) videoAspect else 16f / 9f)
             .coerceAtMost(maxHeight * 0.62f)
-        val regionH = if (pinned) pictureH + 88.dp else pictureH
+        val growth by androidx.compose.animation.core.animateFloatAsState(
+            targetValue = if (pinned) 1f else 0f,
+            animationSpec = androidx.compose.animation.core.tween(durationMillis = 280),
+            label = "growth"
+        )
+        val regionH = pictureH + 88.dp * growth
         val videoH = regionH
         // The picture runs under the status bar; the bar is a frosted slice of
         // the same surface, not a band laid on top of the app.
@@ -273,7 +397,7 @@ fun ContentPage(
                                 android.util.Log.i("ZovyraCI", "pictureBox=" + it.height)
                             } else Modifier
                         )
-                        .clip(if (pinned) CutCornerShape(12.dp) else RoundedCornerShape(18.dp))
+
                         .then(
                             if (pinned) Modifier.clickable(
                                 indication = null,
