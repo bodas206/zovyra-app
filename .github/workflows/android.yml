@@ -131,6 +131,10 @@ jobs:
             adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e screen downloads
             sleep 8
             adb exec-out screencap -p > screens/06-downloads.png
+            # Proof that the file is in the phone's own Downloads, not inside
+            # the app: list the public folder and ask MediaStore about it.
+            adb shell ls -l /sdcard/Download > screens/downloads-dir.txt || true
+            adb shell content query --uri content://media/external/downloads --projection _display_name:_size > screens/downloads-media.txt || true
             adb shell am force-stop com.zovyra.beta
             adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e screen history
             sleep 8
