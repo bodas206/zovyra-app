@@ -97,8 +97,7 @@ jobs:
             REF_LINE=$(adb logcat -d | grep -m1 'ZovyraCI: stream_referer=' | sed 's/.*stream_referer=//' | tr -d '\r')
             echo "resolved url: $URL_LINE"
             adb shell am force-stop com.zovyra.beta
-            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity \
-              -e stream_url "$URL_LINE" -e stream_referer "$REF_LINE"
+            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e stream_url "$URL_LINE" -e stream_referer "$REF_LINE"
             sleep 35
             adb exec-out screencap -p > screens/04-player.png
             adb logcat -d > screens/logcat.txt || true
