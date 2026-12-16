@@ -381,17 +381,15 @@ fun WatchScreen(
                     }
                 } else AndroidView(
                     factory = { ctx ->
-                        PlayerView(ctx).apply {
-                            useController = false
-                            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                            layoutParams = ViewGroup.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.MATCH_PARENT
-                            )
-                            this.player = player
+                        // A TextureView, not a SurfaceView: a SurfaceView is a
+                        // separate system window, and nothing drawn behind or
+                        // around it shows. This one lives in the view hierarchy.
+                        android.view.TextureView(ctx).apply {
+                            player.setVideoTextureView(this)
                         }
                     },
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
+                    onRelease = { player.setVideoTextureView(null) }
                 )
             },
             below = {

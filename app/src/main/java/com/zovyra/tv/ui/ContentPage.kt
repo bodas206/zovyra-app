@@ -107,19 +107,7 @@ fun ContentPage(
         Modifier
             .fillMaxSize()
             .background(Zv.Night)
-            .then(
-                if (backdrop != null) Modifier.drawBehind {
-                    drawImage(
-                        image = backdrop,
-                        dstSize = androidx.compose.ui.unit.IntSize(
-                            size.width.toInt().coerceAtLeast(1),
-                            size.height.toInt().coerceAtLeast(1)
-                        ),
-                        filterQuality = androidx.compose.ui.graphics.FilterQuality.Low
-                    )
-                    drawRect(Color.Black.copy(alpha = 0.55f))
-                } else Modifier
-            )
+
     ) {
         val barInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val sidePad = if (pinned) 0.dp else 12.dp
@@ -234,6 +222,19 @@ fun ContentPage(
                     .fillMaxWidth()
                     .padding(horizontal = sidePad)
                     .height(regionH)
+                    .then(
+                        if (backdrop != null) Modifier.drawBehind {
+                            drawImage(
+                                image = backdrop,
+                                dstSize = androidx.compose.ui.unit.IntSize(
+                                    size.width.toInt().coerceAtLeast(1),
+                                    size.height.toInt().coerceAtLeast(1)
+                                ),
+                                filterQuality = androidx.compose.ui.graphics.FilterQuality.Low
+                            )
+                            drawRect(Color.Black.copy(alpha = 0.42f))
+                        } else Modifier
+                    )
             ) {
                 // The area the picture does not fill is the picture's own frame,
                 // blurred and darkened: one continuous frosted surface with the
