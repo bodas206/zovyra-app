@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -223,6 +224,11 @@ fun ContentPage(
                     .padding(horizontal = sidePad)
                     .height(regionH)
                     .then(
+                        if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) Modifier.onSizeChanged {
+                            android.util.Log.i("ZovyraCI", "regionBox=" + it.height)
+                        } else Modifier
+                    )
+                    .then(
                         if (backdrop != null) Modifier.drawBehind {
                             drawImage(
                                 image = backdrop,
@@ -254,6 +260,11 @@ fun ContentPage(
                         .align(Alignment.Center)
                         .fillMaxWidth()
                         .height(pictureH)
+                        .then(
+                            if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) Modifier.onSizeChanged {
+                                android.util.Log.i("ZovyraCI", "pictureBox=" + it.height)
+                            } else Modifier
+                        )
                         .clip(if (pinned) CutCornerShape(12.dp) else CutCornerShape(16.dp))
                         .background(Color.Black)
                         .then(
