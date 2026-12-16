@@ -41,8 +41,13 @@ object Catalog {
                 }
             }.awaitAll()
         }
-        val rows = results.flatMap { it.second }
-        val perSource = results.map { "${it.first}:${it.second.size}" }
+        val allRows = results.flatMap { it.second }
+        // An episode row is not a search result. It is folded back into the
+        // series it belongs to, which is what the person is looking for.
+        val rows = allRows.filter { Episodes.split(it.title) == null }
+        val folded = allRows.size - rows.size
+        val perSource = results.map { "${it.first}:${it.second.size}" } +
+            (if (folded > 0) listOf("ep:$folded") else emptyList())
         val errors = results.mapNotNull { it.third }
         Outcome(
             works = WorkIndex.build(rows).works

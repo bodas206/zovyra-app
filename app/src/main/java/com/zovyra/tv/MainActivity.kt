@@ -12,8 +12,15 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContent {
-            ZovyraTheme {
-                App()
+            // The whole app reads right to left, whatever the phone's locale is:
+            // this is an Arabic app, not an Arabic translation.
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalLayoutDirection provides
+                    androidx.compose.ui.unit.LayoutDirection.Rtl
+            ) {
+                ZovyraTheme {
+                    App()
+                }
             }
         }
     }

@@ -68,3 +68,32 @@ object Titles {
         return all.joinToString(" ") to (all.size > 1)
     }
 }
+
+/**
+ * A row that is one episode of a series is not a result. Its title carries the
+ * episode and often the season; the series is what the person searched for.
+ * Returns the series name and the episode number when the title is an episode.
+ */
+object Episodes {
+
+    private val EPISODE = Regex("""الحلقة\s*(\d+)""")
+    private val SEASON = Regex("""الموسم\s*(\d+)""")
+    private val LATIN = Regex("""\bS(\d{1,2})E(\d{1,3})\b""", RegexOption.IGNORE_CASE)
+
+    data class Split(val series: String, val season: Int?, val episode: Int)
+
+    fun split(title: String): Split? {
+        val episode = EPISODE.find(title)?.groupValues?.get(1)?.toIntOrNull()
+            ?: LATIN.find(title)?.groupValues?.get(2)?.toIntOrNull()
+            ?: return null
+        val season = SEASON.find(title)?.groupValues?.get(1)?.toIntOrNull()
+            ?: LATIN.find(title)?.groupValues?.get(1)?.toIntOrNull()
+        val series = title.substringBefore("الحلقة")
+            .substringBefore("الموسم")
+            .replace(LATIN, "")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+        if (series.isBlank()) return null
+        return Split(series, season, episode)
+    }
+}

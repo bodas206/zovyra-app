@@ -83,6 +83,16 @@ fun App() {
         }
     }
 
+    // The system back button walks the app the way Android expects: results
+    // return to the one screen, the player returns to the results, and only the
+    // one screen closes the app.
+    androidx.activity.compose.BackHandler(enabled = screen !is Screen.Home) {
+        screen = when (screen) {
+            is Screen.Watch -> Screen.Results
+            else -> Screen.Home
+        }
+    }
+
     when (val current = screen) {
         is Screen.Home -> OneScreen(
             recentSearches = recent,

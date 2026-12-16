@@ -106,6 +106,7 @@ fun OneScreen(
                 color = Zv.Text,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Black,
+                fontFamily = com.zovyra.tv.ui.theme.Alexandria,
                 letterSpacing = 5.sp,
                 modifier = Modifier.offset(x = 2.5.dp)
             )

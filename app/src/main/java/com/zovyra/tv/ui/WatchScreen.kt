@@ -72,11 +72,15 @@ fun WatchScreen(
 
     fun playAt(i: Int) {
         val candidate = streams.getOrNull(i) ?: return
-        val headers = mutableMapOf<String, String>()
+        // The same identity the resolving hop used, on the media request and
+        // across every redirect: a CDN that checks the Referer answers 503 to a
+        // bare request, which is exactly the failure this fixes.
+        val headers = mutableMapOf("Accept-Language" to "ar,en;q=0.9")
         if (candidate.referer.isNotBlank()) headers["Referer"] = candidate.referer
         if (candidate.origin.isNotBlank()) headers["Origin"] = candidate.origin
         val factory = DefaultHttpDataSource.Factory()
             .setUserAgent(Http.UA)
+            .setAllowCrossProtocolRedirects(true)
             .setDefaultRequestProperties(headers)
         val source = if (candidate.hls) {
             HlsMediaSource.Factory(factory).createMediaSource(MediaItem.fromUri(candidate.url))
