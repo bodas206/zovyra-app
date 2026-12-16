@@ -114,16 +114,8 @@ fun ContentPage(
             Modifier
                 .fillMaxSize()
                 .background(Color.Black)
-                .drawBehind {
-                    drawRect(
-                        Brush.radialGradient(
-                            colors = listOf(Zv.Purple.copy(alpha = 0.22f), Color.Transparent),
-                            center = Offset(size.width * 0.5f, size.height * 0.42f),
-                            radius = size.width * 0.95f
-                        )
-                    )
-                }
         ) {
+            val pageTall = maxHeight > maxWidth
             val pictureW = maxWidth
             val pictureH = (pictureW / if (videoAspect > 0f) videoAspect else 16f / 9f)
                 .coerceAtMost(maxHeight * 0.86f)
@@ -153,10 +145,22 @@ fun ContentPage(
                             )
                         )
                 )
+                val tall = pageTall
                 if (shown) Row(
                     Modifier.fillMaxWidth().padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (tall) {
+                        Text(
+                            title,
+                            color = Color.White.copy(alpha = 0.92f),
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Spacer(Modifier.size(6.dp))
+                    }
                     Text(
                         "\u2304",
                         color = Color.White.copy(alpha = 0.94f),
@@ -165,14 +169,18 @@ fun ContentPage(
                             .clickable { onMinimize() }
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     )
-                    Text(
-                        title,
-                        color = Color.White.copy(alpha = 0.9f),
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
-                    )
+                    if (!tall) {
+                        Text(
+                            title,
+                            color = Color.White.copy(alpha = 0.9f),
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
+                        )
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
                     Text(
                         "\u2699",
                         color = Color.White.copy(alpha = 0.94f),
@@ -182,7 +190,33 @@ fun ContentPage(
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
-                if (shown) Row(
+                if (shown && tall) Row(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(26.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "\u2935",
+                        color = Color.White.copy(alpha = 0.94f),
+                        fontSize = 17.sp,
+                        modifier = Modifier.clickable { onDownload() }.padding(4.dp)
+                    )
+                    Text(
+                        "\u2934",
+                        color = Color.White.copy(alpha = 0.94f),
+                        fontSize = 17.sp,
+                        modifier = Modifier.clickable { onShare() }.padding(4.dp)
+                    )
+                    Text(
+                        if (saved) "\u2605" else "\uFF0B",
+                        color = if (saved) Zv.Purple else Color.White.copy(alpha = 0.94f),
+                        fontSize = 17.sp,
+                        modifier = Modifier.clickable { onSave() }.padding(4.dp)
+                    )
+                }
+                if (shown && !tall) Row(
                     Modifier
                         .align(Alignment.BottomEnd)
                         .padding(end = 8.dp, bottom = 10.dp),
