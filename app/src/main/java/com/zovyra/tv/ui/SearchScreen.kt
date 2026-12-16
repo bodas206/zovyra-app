@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -171,30 +172,133 @@ fun SearchScreen(
                 )
             }
 
-            if (results.isEmpty()) {
-                // No results: one short line, and nothing else.
+            if (loading && results.isEmpty()) {
+                // Skeletons in the shape of the real cards: the screen is never
+                // an empty hole and never a spinner.
+                SkeletonGrid()
+            } else if (results.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(if (loading) "…" else "مفيش بحث", color = Zv.Muted, fontSize = 15.sp)
+                    Text("مفيش بحث", color = Zv.Muted, fontSize = 15.sp)
                 }
             } else {
-                // A count above the rows, so a short list reads as a complete
-                // answer instead of as a failure.
                 Text(
                     results.size.toString() + " نتائج",
                     color = Zv.Muted,
                     fontSize = 12.sp,
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 8.dp)
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 10.dp)
                 )
                 val showFact = results.map { it.fact }.distinct().size > 1
-                LazyColumn(
-                    Modifier.fillMaxSize(),
+                androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                    columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2),
+                    modifier = Modifier.fillMaxSize(),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                        start = 16.dp, end = 16.dp, top = 0.dp, bottom = 24.dp
+                        start = 16.dp, end = 16.dp, top = 0.dp, bottom = 28.dp
                     ),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    items(results) { work -> ResultRow(work, onOpen, showFact) }
+                    items(results.size) { index ->
+                        WorkCard(results[index], onOpen, showFact)
+                    }
                 }
+            }
+        }
+    }
+}
+
+/** A card where the artwork is the thing, and the title belongs to it. */
+@Composable
+private fun WorkCard(work: Work, onOpen: (Work) -> Unit, showFact: Boolean) {
+    val poster = work.poster ?: LocalWorkPoster.current
+    Column(
+        Modifier
+            .clip(RoundedCornerShape(18.dp))
+            .clickable { onOpen(work) }
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(0.7f)
+                .clip(RoundedCornerShape(18.dp))
+                .background(if (poster == null) Zv.Purple.copy(alpha = 0.20f) else Zv.Surface),
+            contentAlignment = Alignment.Center
+        ) {
+            if (poster != null) {
+                Image(
+                    bitmap = poster,
+                    contentDescription = work.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Text(
+                    work.title.trim().take(1),
+                    color = Zv.Text,
+                    fontSize = 40.sp,
+                    fontWeight = FontWeight.Black
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            work.title,
+            color = Zv.Text,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (showFact && work.fact.isNotBlank()) {
+            Spacer(Modifier.height(2.dp))
+            Text(work.fact, color = Zv.Muted, fontSize = 11.sp)
+        }
+    }
+}
+
+/** The loading state: cards of the same size, breathing. */
+@Composable
+private fun SkeletonGrid() {
+    val pulse = remember { androidx.compose.animation.core.Animatable(0.35f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) {
+            pulse.animateTo(0.75f, androidx.compose.animation.core.tween(900))
+            pulse.animateTo(0.35f, androidx.compose.animation.core.tween(900))
+        }
+    }
+    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+        columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp
+        ),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        items(6) {
+            Column(Modifier.clip(RoundedCornerShape(18.dp))) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(0.7f)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Zv.Surface.copy(alpha = pulse.value))
+                )
+                Spacer(Modifier.height(8.dp))
+                Box(
+                    Modifier
+                        .fillMaxWidth(0.8f)
+                        .height(12.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Zv.Surface.copy(alpha = pulse.value))
+                )
+                Spacer(Modifier.height(6.dp))
+                Box(
+                    Modifier
+                        .fillMaxWidth(0.4f)
+                        .height(10.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(Zv.Surface.copy(alpha = pulse.value * 0.8f))
+                )
             }
         }
     }
