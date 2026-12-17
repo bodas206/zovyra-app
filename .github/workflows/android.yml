@@ -123,6 +123,30 @@ jobs:
             adb exec-out screencap -p > screens/20-card-name.png
             adb shell am force-stop com.zovyra.beta
 
+            # The bell: a series whose newest episode went up today, opened on
+            # its own page so the mark can be photographed at all.
+            adb shell pm grant com.zovyra.beta android.permission.POST_NOTIFICATIONS || true
+            adb shell am force-stop com.zovyra.beta
+            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity \
+              -e watchsource "akwam" \
+              -e watchurl "https://akwam.ss/series/6051/%D8%B9%D8%B1%D9%88%D9%82-%D8%A7%D9%84%D9%85%D9%84%D8%AD"
+            sleep 45
+            adb exec-out screencap -p > screens/21-series-bell.png
+            adb shell am force-stop com.zovyra.beta
+
+            # The same series followed, with the check run twice: the first run
+            # has a new episode to find, the second has nothing. The counts it
+            # logs are the proof that one episode is said once.
+            adb logcat -c
+            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity \
+              -e watchsource "akwam" \
+              -e watchurl "https://akwam.ss/series/6051/%D8%B9%D8%B1%D9%88%D9%82-%D8%A7%D9%84%D9%85%D9%84%D8%AD" --ez bellprobe true
+            sleep 50
+            adb exec-out screencap -p > screens/22-series-bell-on.png
+            adb shell dumpsys notification --noredact > screens/notifications.txt || true
+            adb logcat -d | grep -o "ZovyraCI: bell[^$]*" | tail -5 || true
+            adb shell am force-stop com.zovyra.beta
+
             # 3. Open the first result straight from the app: one launch, no
             # handoff, nothing for the harness to get wrong.
             adb shell am force-stop com.zovyra.beta

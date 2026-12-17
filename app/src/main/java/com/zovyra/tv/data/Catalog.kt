@@ -20,6 +20,16 @@ object Catalog {
 
     private fun providerOf(id: String): Provider? = providers.firstOrNull { it.id == id }
 
+    /**
+     * CI only: the work behind one page, so an emulator run can open a series
+     * without searching for it and tapping through results.
+     */
+    suspend fun open(source: String, url: String): Work? = withContext(Dispatchers.IO) {
+        val provider = providerOf(source) ?: return@withContext null
+        val row = TitleRow(title = "", url = url, source = source, kind = Work.Kind.SERIES)
+        runCatching { provider.detail(row) }.getOrNull()
+    }
+
     /** One source's episodes for a series, for the check that runs in the background. */
     suspend fun episodesOf(source: String, work: Work): List<EpisodeRef> =
         withContext(Dispatchers.IO) {

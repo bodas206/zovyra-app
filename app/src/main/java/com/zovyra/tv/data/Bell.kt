@@ -127,6 +127,52 @@ object Bell {
         manager.notify((title + number).hashCode(), notification)
     }
 
+    /**
+     * The check itself, runnable on demand: read every watched series, say
+     * something about the ones that gained an episode, and remember what was
+     * seen. Returns how many were announced.
+     */
+    suspend fun checkNow(context: Context): Int {
+        var announced = 0
+        for (w in watched(context)) {
+            val work = Work(id = w.id, title = w.title, kind = Work.Kind.SERIES, pageUrl = w.pageUrl)
+            val episodes = Catalog.episodesOf(w.source, work)
+            val newest = episodes.maxByOrNull { it.number } ?: continue
+            if (newest.number > w.number) {
+                announce(context, w.title, newest.number)
+                announced++
+            }
+            if (newest.number != w.number || newest.publishedAt != w.publishedAt) {
+                watch(context, work, episodes)
+            }
+        }
+        return announced
+    }
+
+    /**
+     * CI only: follow a series as if the last episode seen was one older than
+     * the newest, so the next check has a genuinely new episode to find.
+     */
+    fun watchBehind(context: Context, work: Work, episodes: List<EpisodeRef>) {
+        val newest = episodes.maxByOrNull { it.number } ?: return
+        val next = watched(context).filter { it.id != work.id } + Watched(
+            id = work.id,
+            title = work.title,
+            source = newest.source,
+            pageUrl = work.pageUrl,
+            number = (newest.number - 1).coerceAtLeast(0),
+            publishedAt = newest.publishedAt
+        )
+        save(context, next)
+    }
+
+    /** How many notifications this app has standing right now. */
+    fun activeCount(context: Context): Int {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return -1
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
+            manager.activeNotifications.size else -1
+    }
+
     /** The periodic look, so an episode lands without the app being open. */
     fun schedule(context: Context) {
         val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
@@ -160,20 +206,7 @@ class EpisodeJobService : JobService() {
     override fun onStartJob(params: JobParameters?): Boolean {
         val context = applicationContext
         CoroutineScope(Dispatchers.IO).launch {
-            var changed = false
-            for (w in Bell.watched(context)) {
-                val work = Work(id = w.id, title = w.title, kind = Work.Kind.SERIES, pageUrl = w.pageUrl)
-                val episodes = Catalog.episodesOf(w.source, work)
-                val newest = episodes.maxByOrNull { it.number } ?: continue
-                if (newest.number > w.number) {
-                    Bell.announce(context, w.title, newest.number)
-                    changed = true
-                }
-                if (newest.number != w.number || newest.publishedAt != w.publishedAt) {
-                    Bell.watch(context, work, episodes)
-                }
-            }
-            if (changed) Bell.schedule(context)
+            Bell.checkNow(context)
             jobFinished(params, false)
         }
         return true

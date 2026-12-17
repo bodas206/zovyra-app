@@ -69,6 +69,7 @@ fun WatchScreen(
     onNeedsStreams: (EpisodeRef) -> Unit,
     onRetry: () -> Unit = {},
     autoDownload: Boolean = false,
+    bellProbe: Boolean = false,
     onViewDownloads: () -> Unit = {},
     testDownloadUrl: String = "",
     startPinned: Boolean = false,
@@ -94,6 +95,33 @@ fun WatchScreen(
     val releasing = work.kind == Work.Kind.SERIES && com.zovyra.tv.data.Releasing.isReleasing(episodes)
     var bellOn by remember(work.id) {
         mutableStateOf(com.zovyra.tv.data.Bell.isOn(context, work.id))
+    }
+    // CI only: follow this series, then run the check twice. The first run has
+    // a genuinely new episode to find, the second has nothing, and the counts
+    // it prints are the proof that one episode is said once.
+    androidx.compose.runtime.LaunchedEffect(work.id, episodes.size) {
+        if (!com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS || !bellProbe) return@LaunchedEffect
+        if (episodes.isEmpty()) return@LaunchedEffect
+        val newest = com.zovyra.tv.data.Releasing.newest(episodes)
+        com.zovyra.tv.data.Bell.ensureChannel(context)
+        android.util.Log.i(
+            "ZovyraCI",
+            "bell series=" + work.title + " episodes=" + episodes.size +
+                " newest=" + (episodes.maxByOrNull { it.number }?.number ?: 0) +
+                " dated=" + (newest?.publishedAt ?: 0L) +
+                " releasing=" + releasing +
+                " window=" + com.zovyra.tv.data.Releasing.WINDOW_DAYS
+        )
+        com.zovyra.tv.data.Bell.watchBehind(context, work, episodes)
+        val first = com.zovyra.tv.data.Bell.checkNow(context)
+        // The store is what the bell shows, so the frame reflects the truth.
+        bellOn = com.zovyra.tv.data.Bell.isOn(context, work.id)
+        val second = com.zovyra.tv.data.Bell.checkNow(context)
+        android.util.Log.i(
+            "ZovyraCI",
+            "bellprobe first=" + first + " second=" + second +
+                " active=" + com.zovyra.tv.data.Bell.activeCount(context)
+        )
     }
     var enlargedTint by remember { mutableStateOf<androidx.compose.ui.graphics.Color?>(null) }
     var videoView by remember { mutableStateOf<android.view.TextureView?>(null) }

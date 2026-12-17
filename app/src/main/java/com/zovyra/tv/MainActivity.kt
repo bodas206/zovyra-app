@@ -56,6 +56,13 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                    // CI-only: open one work's own page, and run the bell check.
+                    val demoWatchUrl = if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS)
+                        intent?.getStringExtra("watchurl") ?: "" else ""
+                    val demoWatchSource = if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS)
+                        intent?.getStringExtra("watchsource") ?: "" else ""
+                    val demoBellProbe = if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS)
+                        intent?.getBooleanExtra("bellprobe", false) ?: false else false
                     val autoDownload = if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS)
                         intent?.getBooleanExtra("autodownload", false) ?: false else false
                     App(
@@ -68,7 +75,10 @@ class MainActivity : ComponentActivity() {
                         demoQuery = demo,
                         demoStreamUrl = demoStream,
                         demoStreamReferer = demoReferer,
-                        demoAutoOpen = autoOpen
+                        demoAutoOpen = autoOpen,
+                        demoWatchUrl = demoWatchUrl,
+                        demoWatchSource = demoWatchSource,
+                        demoBellProbe = demoBellProbe
                     )
                 }
             }

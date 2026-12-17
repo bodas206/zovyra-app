@@ -31,7 +31,12 @@ fun App(
     testDownloadUrl: String = "",
     demoScreen: String? = null,
     autoDownload: Boolean = false,
-    cardDownloadDemo: Boolean = false
+    cardDownloadDemo: Boolean = false,
+    /** CI only: open this work's own page directly, so a series can be photographed. */
+    demoWatchUrl: String = "",
+    demoWatchSource: String = "",
+    /** CI only: follow the series and run the episode check, to see what it says. */
+    demoBellProbe: Boolean = false
 ) {
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
     var query by remember { mutableStateOf("") }
@@ -214,6 +219,15 @@ fun App(
             diagnostic = streams.errors.joinToString(" · ")
             screen = Screen.Watch(work, streams.candidates, display, allEpisodes, 0)
         }
+    }
+
+    // A CI run can open one work's own page directly: a series page is only
+    // reachable by searching for it and tapping a result, and the frames that
+    // matter (the bell, the episodes) need that page.
+    androidx.compose.runtime.LaunchedEffect(demoWatchUrl) {
+        if (demoWatchUrl.isBlank()) return@LaunchedEffect
+        val work = Catalog.open(demoWatchSource.ifBlank { "akwam" }, demoWatchUrl) ?: return@LaunchedEffect
+        open(work)
     }
 
     // A CI run can open a library screen directly, so downloads and history can
@@ -459,6 +473,7 @@ fun App(
             diagnostic = diagnostic,
             startPinned = demoPinned,
             testDownloadUrl = testDownloadUrl,
+            bellProbe = demoBellProbe,
             onViewDownloads = { screen = Screen.Downloads },
             onBack = { screen = watchBack },
             onSelectEpisode = { episode ->
