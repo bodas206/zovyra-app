@@ -56,92 +56,6 @@ private fun clockOf(ms: Long): String {
 }
 
 
-/**
- * One frame of the film, shrunk small so drawing it back up is a blur. A film
- * often opens on black, so a few places in the file are tried and the brightest
- * frame wins: the colour behind the picture has to be the film's own, not the
- * inside of a lens cap.
- */
-private fun grabFrame(
-    candidate: StreamCandidate,
-    atMs: Long,
-    durationMs: Long
-): androidx.compose.ui.graphics.ImageBitmap? {
-    return try {
-        val headers = mutableMapOf<String, String>()
-        if (candidate.referer.isNotBlank()) headers["Referer"] = candidate.referer
-        val probe = (java.net.URL(candidate.url).openConnection() as java.net.HttpURLConnection).apply {
-            instanceFollowRedirects = true
-            connectTimeout = 15_000
-            readTimeout = 15_000
-            setRequestProperty("User-Agent", Http.UA)
-            if (candidate.referer.isNotBlank()) setRequestProperty("Referer", candidate.referer)
-        }
-        probe.connect()
-        val resolved = probe.url.toString()
-        probe.disconnect()
-        val retriever = android.media.MediaMetadataRetriever()
-        retriever.setDataSource(resolved, headers)
-        val times = ArrayList<Long>()
-        times.add(atMs.coerceAtLeast(0L))
-        if (durationMs > 60_000L) {
-            times.add((durationMs * 0.35).toLong())
-            times.add((durationMs * 0.65).toLong())
-        } else {
-            times.add(atMs.coerceAtLeast(0L) + 45_000L)
-            times.add(atMs.coerceAtLeast(0L) + 180_000L)
-        }
-        var best: android.graphics.Bitmap? = null
-        var bestLum = -1.0
-        for (at in times) {
-            val frame = try {
-                retriever.getFrameAtTime(
-                    at * 1000L,
-                    android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC
-                )
-            } catch (t: Throwable) {
-                null
-            }
-            if (frame == null || frame.width <= 0) continue
-            val small = android.graphics.Bitmap.createScaledBitmap(
-                frame,
-                56,
-                (56f * frame.height / frame.width).toInt().coerceAtLeast(1),
-                true
-            )
-            val pixels = IntArray(small.width * small.height)
-            small.getPixels(pixels, 0, small.width, 0, 0, small.width, small.height)
-            var sum = 0.0
-            for (pixel in pixels) {
-                sum += (pixel shr 16 and 0xFF) * 0.299 +
-                    (pixel shr 8 and 0xFF) * 0.587 +
-                    (pixel and 0xFF) * 0.114
-            }
-            val lum = sum / pixels.size
-            if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) {
-                android.util.Log.i("ZovyraCI", "frameTry at=" + at + " lum=" + lum.toInt())
-            }
-            if (lum > bestLum) {
-                bestLum = lum
-                best = small
-            }
-            if (lum > 42.0) break
-        }
-        retriever.release()
-        // A frame squeezed to 56 columns still has hard columns in it, and
-        // stretching them up the page draws stripes. Squeezing it to ten and
-        // back softens them into a wash, while the rows stay where they were so
-        // the colour still lines up with the picture.
-        best?.let { frame ->
-            val narrow = android.graphics.Bitmap.createScaledBitmap(frame, 10, frame.height, true)
-            android.graphics.Bitmap.createScaledBitmap(narrow, 56, frame.height, true)
-                .asImageBitmap()
-        }
-    } catch (t: Throwable) {
-        null
-    }
-}
-
 @Composable
 fun WatchScreen(
     player: ExoPlayer,
@@ -176,6 +90,7 @@ fun WatchScreen(
     var backdrop by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var saved by remember { mutableStateOf(false) }
     var enlargedBackdrop by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    var videoView by remember { mutableStateOf<android.view.TextureView?>(null) }
     val activity = context as? android.app.Activity
     var speed by remember { mutableStateOf(1f) }
     var downloading by remember { mutableStateOf(false) }
@@ -290,26 +205,40 @@ fun WatchScreen(
         }
     }
 
-    // The ground of both enlarged players is one frame of the film itself,
-    // taken from the same file that is playing: the whole frame, shrunk small
-    // and stretched back over the page, so what he sees around the picture is
-    // the film's own colour and nothing else.
-    LaunchedEffect(expanded, streams) {
-        val candidate = streams.firstOrNull()
-        if (candidate == null) {
-            enlargedBackdrop = null
-            return@LaunchedEffect
-        }
-        val at = if (expanded) player.currentPosition.coerceAtLeast(3_000L) else 3_000L
-        val total = player.duration.coerceAtLeast(0L)
-        enlargedBackdrop = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            grabFrame(candidate, at, total)
-        }
-        if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) {
-            android.util.Log.i(
-                "ZovyraCI",
-                "frameGrab=" + (if (enlargedBackdrop != null) "ok" else "none") + " at=" + at
-            )
+    // The ground of both players is the picture itself, read straight off the
+    // surface that is already showing it: no second download, no guessing at a
+    // timestamp, and the colour at the picture's edge is the picture's own edge
+    // because it is the same pixels. Refreshed as the film moves.
+    LaunchedEffect(player) {
+        var ticks = 0
+        while (true) {
+            kotlinx.coroutines.delay(1_200)
+            val surface = videoView ?: continue
+            val frame = try {
+                surface.getBitmap(48, 27)
+            } catch (t: Throwable) {
+                null
+            }
+            if (frame == null || frame.width <= 0) continue
+            var sum = 0.0
+            val pixels = IntArray(frame.width * frame.height)
+            frame.getPixels(pixels, 0, frame.width, 0, 0, frame.width, frame.height)
+            for (pixel in pixels) {
+                sum += (pixel shr 16 and 0xFF) * 0.299 +
+                    (pixel shr 8 and 0xFF) * 0.587 +
+                    (pixel and 0xFF) * 0.114
+            }
+            val lum = sum / pixels.size
+            // A black frame means the decoder has not drawn yet: keep what the
+            // page already has instead of blanking it.
+            if (lum < 4.0) continue
+            val narrow = android.graphics.Bitmap.createScaledBitmap(frame, 9, frame.height, true)
+            val wash = android.graphics.Bitmap.createScaledBitmap(narrow, 48, frame.height, true)
+            enlargedBackdrop = wash.asImageBitmap()
+            ticks += 1
+            if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS && ticks % 5 == 1) {
+                android.util.Log.i("ZovyraCI", "wash=ok lum=" + lum.toInt())
+            }
         }
     }
 
@@ -499,6 +428,7 @@ fun WatchScreen(
                         // around it shows. This one lives in the view hierarchy.
                         android.view.TextureView(ctx).apply {
                             player.setVideoTextureView(this)
+                            videoView = this
                         }
                     },
                     modifier = Modifier.fillMaxSize(),

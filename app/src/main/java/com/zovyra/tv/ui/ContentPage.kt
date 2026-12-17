@@ -162,9 +162,7 @@ fun ContentPage(
                         }
                     }
             )
-            val pageTall = maxHeight > maxWidth
-            val pictureW = maxWidth
-            val pictureH = (pictureW / if (videoAspect > 0f) videoAspect else 16f / 9f)
+            val pictureH = (maxWidth / if (videoAspect > 0f) videoAspect else 16f / 9f)
                 .coerceAtMost(maxHeight * 0.86f)
             Box(
                 Modifier
@@ -196,136 +194,86 @@ fun ContentPage(
                     ) { controls = !controls }
             ) {
                 video()
-
-                val shown = controls
-                val tall = !wide
-                if (shown) Row(
-                    Modifier.fillMaxWidth().padding(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (tall) {
-                        Text(
-                            title,
-                            color = Color.White.copy(alpha = 0.92f),
-                            fontSize = 13.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        Spacer(Modifier.size(6.dp))
-                    }
-                    Text(
-                        "\u2304",
-                        color = Color.White.copy(alpha = 0.94f),
-                        fontSize = 22.sp,
-                        modifier = Modifier
-                            .clickable { onMinimize() }
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                    if (!tall) {
-                        Text(
-                            title,
-                            color = Color.White.copy(alpha = 0.9f),
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
-                        )
-                    } else {
-                        Spacer(Modifier.weight(1f))
-                    }
-                    Text(
-                        "\u2699",
-                        color = Color.White.copy(alpha = 0.94f),
-                        fontSize = 16.sp,
-                        modifier = Modifier
-                            .clickable { onSettings() }
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-                if (shown && tall) Row(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(26.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "\u2935",
-                        color = Color.White.copy(alpha = 0.94f),
-                        fontSize = 17.sp,
-                        modifier = Modifier.clickable { onDownload() }.padding(4.dp)
-                    )
-                    Text(
-                        "\u2934",
-                        color = Color.White.copy(alpha = 0.94f),
-                        fontSize = 17.sp,
-                        modifier = Modifier.clickable { onShare() }.padding(4.dp)
-                    )
-                    Text(
-                        if (saved) "\u2605" else "\uFF0B",
-                        color = if (saved) Zv.Purple else Color.White.copy(alpha = 0.94f),
-                        fontSize = 17.sp,
-                        modifier = Modifier.clickable { onSave() }.padding(4.dp)
-                    )
-                }
-                if (shown && !tall) Row(
-                    Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(end = 8.dp, bottom = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "\u2935",
-                        color = Color.White.copy(alpha = 0.94f),
-                        fontSize = 16.sp,
-                        modifier = Modifier
-                            .clickable { onDownload() }
-                            .padding(horizontal = 6.dp, vertical = 4.dp)
-                    )
-                    Text(
-                        "\u2921",
-                        color = Color.White.copy(alpha = 0.94f),
-                        fontSize = 15.sp,
-                        modifier = Modifier
-                            .clickable { onExpand() }
-                            .padding(horizontal = 6.dp, vertical = 4.dp)
-                    )
-                }
-                if (!pinned && shown) Box(
-                    Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(end = 8.dp, bottom = 10.dp)
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(Color.Black.copy(alpha = 0.45f))
-                        .clickable { onExpand() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("\u2921", color = Color.White, fontSize = 15.sp)
-                }
-                if (shown) Box(
-                    Modifier.align(Alignment.Center),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        if (playing) "\u275A\u275A" else "\u25B6",
-                        color = Color.White,
-                        fontSize = 30.sp,
-                        modifier = Modifier
-                            .clickable { onTogglePlay() }
-                            .padding(horizontal = 18.dp, vertical = 10.dp)
-                    )
-                }
+                // The bar lives on the picture's own bottom edge, nothing else
+                // is drawn on the film.
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
                     PlayerScrub(
                         progress = progress,
                         elapsed = elapsed,
                         total = total,
                         paused = !playing,
-                        showTimes = shown
+                        showTimes = controls,
+                        buffered = buffered
                     )
+                }
+            }
+
+            // Everything the tall player carries sits in a strip under the
+            // status bar, outside the picture: the settings, the download and
+            // the add on the right, the down arrow on the left, the title at the
+            // reading edge under them. Nothing is drawn on the film.
+            if (controls) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                ) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        GearGlyph { onSettings() }
+                        Spacer(Modifier.size(10.dp))
+                        Text(
+                            "\u2935",
+                            color = Color.White.copy(alpha = 0.92f),
+                            fontSize = 20.sp,
+                            modifier = Modifier
+                                .clickable { onDownload() }
+                                .padding(6.dp)
+                        )
+                        Spacer(Modifier.size(4.dp))
+                        Text(
+                            if (saved) "\u2605" else "\uFF0B",
+                            color = if (saved) Zv.Purple else Color.White.copy(alpha = 0.92f),
+                            fontSize = 20.sp,
+                            modifier = Modifier
+                                .clickable { onSave() }
+                                .padding(6.dp)
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            "\u2304",
+                            color = Color.White.copy(alpha = 0.94f),
+                            fontSize = 24.sp,
+                            modifier = Modifier
+                                .clickable { onMinimize() }
+                                .padding(6.dp)
+                        )
+                    }
+                    Text(
+                        title,
+                        color = Color.White.copy(alpha = 0.94f),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Black,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 2.dp)
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 18.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TallAction("\u2197") { onShare() }
+                    }
                 }
             }
         }
@@ -416,7 +364,14 @@ fun ContentPage(
                     }
                 }
                 Spacer(Modifier.size(10.dp))
-                IconAction("\u2935", "\u062A\u062D\u0645\u064A\u0644", onDownload)
+                Text(
+                    "\u2935",
+                    color = Zv.Text.copy(alpha = 0.9f),
+                    fontSize = 21.sp,
+                    modifier = Modifier
+                        .clickable { onDownload() }
+                        .padding(8.dp)
+                )
             }
 
             if (episodes.isNotEmpty()) {
@@ -574,20 +529,19 @@ fun ContentPage(
                     )
                 }
 
+                // The glyph alone: no circle, no plate, nothing behind it.
                 if (shown) Box(
-                    Modifier.align(Alignment.Center),
+                    Modifier
+                        .align(Alignment.Center)
+                        .clickable { onTogglePlay() }
+                        .padding(28.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        Modifier
-                            .size(52.dp)
-                            .clip(RoundedCornerShape(26.dp))
-                            .background(Zv.Purple)
-                            .clickable { onTogglePlay() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(if (playing) "❚❚" else "▶", color = Color.White, fontSize = 18.sp)
-                    }
+                    Text(
+                        if (playing) "❚❚" else "▶",
+                        color = Color.White,
+                        fontSize = 30.sp
+                    )
                 }
 
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
@@ -596,7 +550,8 @@ fun ContentPage(
                         elapsed = elapsed,
                         total = total,
                         paused = !playing,
-                        showTimes = shown
+                        showTimes = shown,
+                        buffered = buffered
                     )
                 }
 
@@ -622,37 +577,47 @@ fun PlayerScrub(
     elapsed: String,
     total: String,
     paused: Boolean,
-    showTimes: Boolean
+    showTimes: Boolean,
+    buffered: Float = 0f
 ) {
     val thin = !showTimes
-    Column(Modifier.fillMaxWidth()) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(if (thin) 2.dp else 3.dp)
-        ) {
+    val height = if (thin) 2.dp else 3.dp
+    // The bar belongs to the picture: full width, on its very bottom edge, and
+    // always visible - the watched part in the accent, what is loaded ahead of
+    // it lighter, and the rest of the line just enough to see.
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalLayoutDirection provides
+            androidx.compose.ui.unit.LayoutDirection.Ltr
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            // One small string above the line, the way every player he uses
+            // shows it.
+            if (showTimes) {
+                Text(
+                    elapsed + " / " + total,
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontSize = 10.sp,
+                    modifier = Modifier.padding(start = 10.dp, bottom = 3.dp)
+                )
+            }
             Box(
                 Modifier
-                    .fillMaxWidth(progress.coerceIn(0f, 1f))
-                    .height(if (thin) 2.dp else 3.dp)
-                    .background(Zv.Purple.copy(alpha = if (thin) 0.55f else 1f))
-            )
-        }
-        if (showTimes) {
-            androidx.compose.runtime.CompositionLocalProvider(
-                androidx.compose.ui.platform.LocalLayoutDirection provides
-                    androidx.compose.ui.unit.LayoutDirection.Ltr
+                    .fillMaxWidth()
+                    .height(height)
+                    .background(Color.White.copy(alpha = if (thin) 0.12f else 0.16f))
             ) {
-                Row(
+                Box(
                     Modifier
-                        .fillMaxWidth()
-                        .padding(start = 10.dp, end = 10.dp, top = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(elapsed, color = Color.White.copy(alpha = 0.9f), fontSize = 10.sp)
-                    Text("/", color = Color.White.copy(alpha = 0.55f), fontSize = 10.sp)
-                    Text(total, color = Color.White.copy(alpha = 0.75f), fontSize = 10.sp)
-                }
+                        .fillMaxWidth(buffered.coerceIn(0f, 1f))
+                        .height(height)
+                        .background(Color.White.copy(alpha = 0.30f))
+                )
+                Box(
+                    Modifier
+                        .fillMaxWidth(progress.coerceIn(0f, 1f))
+                        .height(height)
+                        .background(Zv.Purple)
+                )
             }
         }
     }
@@ -725,9 +690,67 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFilmGround(
     matrix.setScale(size.width / source.width, rectHeight / source.height)
     matrix.postTranslate(0f, rectTop)
     shader.setLocalMatrix(matrix)
+    // Black leads. The frame is only a hint of colour in the dark: at this
+    // weight a white frame gives a near-black page with a suggestion of white,
+    // never a white page.
     val paint = android.graphics.Paint().apply {
         this.shader = shader
         isFilterBitmap = true
+        alpha = 58
     }
     drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, paint)
+}
+
+/** One action of the tall player, on the colour under the picture. */
+@Composable
+private fun TallAction(glyph: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(42.dp)
+            .clip(RoundedCornerShape(21.dp))
+            .background(Color.Black.copy(alpha = 0.42f))
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(glyph, color = Color.White.copy(alpha = 0.96f), fontSize = 18.sp)
+    }
+}
+
+/** A settings gear drawn, not typed: a glyph from a fallback font came out mirrored. */
+@Composable
+private fun GearGlyph(onClick: () -> Unit) {
+    androidx.compose.foundation.Canvas(
+        Modifier
+            .size(26.dp)
+            .clickable { onClick() }
+            .padding(3.dp)
+    ) {
+        val ink = Color.White.copy(alpha = 0.92f)
+        val radius = size.minDimension * 0.26f
+        val stroke = size.minDimension * 0.10f
+        drawCircle(
+            color = ink,
+            radius = radius,
+            center = center,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke)
+        )
+        for (index in 0 until 8) {
+            val angle = index * 45.0 * Math.PI / 180.0
+            val inner = radius * 1.3f
+            val outer = radius * 1.85f
+            drawLine(
+                color = ink,
+                start = Offset(
+                    center.x + (inner * kotlin.math.cos(angle)).toFloat(),
+                    center.y + (inner * kotlin.math.sin(angle)).toFloat()
+                ),
+                end = Offset(
+                    center.x + (outer * kotlin.math.cos(angle)).toFloat(),
+                    center.y + (outer * kotlin.math.sin(angle)).toFloat()
+                ),
+                strokeWidth = stroke,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round
+            )
+        }
+    }
 }
