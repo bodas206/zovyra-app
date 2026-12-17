@@ -120,6 +120,9 @@ fun ContentPage(
     var dragY by remember { mutableStateOf(0f) }
     var dragX by remember { mutableStateOf(0f) }
     LaunchedEffect(playing, controls) {
+        if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) {
+            android.util.Log.i("ZovyraCI", "controls=" + controls + " playing=" + playing)
+        }
         if (playing && controls) {
             kotlinx.coroutines.delay(2_000)
             controls = false
