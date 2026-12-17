@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -162,12 +163,16 @@ fun ContentPage(
                         }
                     }
             )
-            val pictureH = (maxWidth / if (videoAspect > 0f) videoAspect else 16f / 9f)
-                .coerceAtMost(maxHeight * 0.86f)
+            val aspect = if (videoAspect > 0f) videoAspect else 16f / 9f
+            // Landscape leaves a strip above and below for the controls, so
+            // nothing has to be drawn on the film.
+            val pictureH = (maxWidth / aspect)
+                .coerceAtMost(maxHeight * if (wide) 0.76f else 0.86f)
+            val pictureW = pictureH * aspect
             Box(
                 Modifier
                     .align(Alignment.Center)
-                    .fillMaxWidth()
+                    .width(pictureW)
                     .height(pictureH)
                     .then(picturePlacement)
                     .graphicsLayer {
@@ -245,6 +250,18 @@ fun ContentPage(
                                 .clickable { onSave() }
                                 .padding(6.dp)
                         )
+                        if (wide) {
+                            Spacer(Modifier.size(10.dp))
+                            Text(
+                                title,
+                                color = Color.White.copy(alpha = 0.94f),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Black,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                         Spacer(Modifier.weight(1f))
                         Text(
                             "\u2304",
@@ -255,7 +272,7 @@ fun ContentPage(
                                 .padding(6.dp)
                         )
                     }
-                    Text(
+                    if (!wide) Text(
                         title,
                         color = Color.White.copy(alpha = 0.94f),
                         fontSize = 15.sp,
