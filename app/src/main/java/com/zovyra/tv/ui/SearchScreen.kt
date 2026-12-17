@@ -175,7 +175,9 @@ fun SearchScreen(
                 // the second card.
                 Column(Modifier.fillMaxSize()) {
                 Text(
-                    results.size.toString() + " نتائج",
+                    // Arabic counts by the number: three to ten take the plural,
+                    // eleven and up take the singular.
+                    results.size.toString() + if (results.size in 3..10) " نتائج" else " نتيجة",
                     color = Zv.Muted,
                     fontSize = 12.sp,
                     modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 10.dp)
