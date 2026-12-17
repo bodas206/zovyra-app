@@ -51,6 +51,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -245,7 +246,16 @@ fun ContentPage(
                             .padding(horizontal = 14.dp, vertical = if (wide) 2.dp else 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        GearGlyph { onSettings() }
+                        // Minimise sits at the start, which in Arabic is the
+                        // right edge, the way YouTube mirrors its own chrome.
+                        Text(
+                            "\u2304",
+                            color = Color.White.copy(alpha = 0.94f),
+                            fontSize = 24.sp,
+                            modifier = Modifier
+                                .clickable { onMinimize() }
+                                .padding(6.dp)
+                        )
                         if (wide) {
                             Spacer(Modifier.size(10.dp))
                             Text(
@@ -259,14 +269,7 @@ fun ContentPage(
                             )
                         }
                         Spacer(Modifier.weight(1f))
-                        Text(
-                            "\u2304",
-                            color = Color.White.copy(alpha = 0.94f),
-                            fontSize = 24.sp,
-                            modifier = Modifier
-                                .clickable { onMinimize() }
-                                .padding(6.dp)
-                        )
+                        GearGlyph { onSettings() }
                     }
                     if (!wide) Text(
                         title,
@@ -275,6 +278,7 @@ fun ContentPage(
                         fontWeight = FontWeight.Black,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.End,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 2.dp)
@@ -604,7 +608,9 @@ fun ContentPage(
                         elapsed = elapsed,
                         total = total,
                         paused = !playing,
-                        showTimes = shown,
+                        // On the page the line and its time never go: it is the
+                        // picture's own edge, not a control.
+                        showTimes = true,
                         buffered = buffered
                     )
                 }

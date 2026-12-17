@@ -208,39 +208,56 @@ fun WatchScreen(
     // The ground of both players is the picture itself, read straight off the
     // surface that is already showing it: no second download, no guessing at a
     // timestamp, and the colour at the picture's edge is the picture's own edge
-    // because it is the same pixels. Refreshed as the film moves.
+    // because it is the same pixels.
+    suspend fun readWash(): androidx.compose.ui.graphics.ImageBitmap? {
+        val surface = videoView ?: return null
+        val frame = try {
+            surface.getBitmap(48, 27)
+        } catch (t: Throwable) {
+            null
+        }
+        if (frame == null || frame.width <= 0) return null
+        var sum = 0.0
+        val pixels = IntArray(frame.width * frame.height)
+        frame.getPixels(pixels, 0, frame.width, 0, 0, frame.width, frame.height)
+        for (pixel in pixels) {
+            sum += (pixel shr 16 and 0xFF) * 0.299 +
+                (pixel shr 8 and 0xFF) * 0.587 +
+                (pixel and 0xFF) * 0.114
+        }
+        val lum = sum / pixels.size
+        // A black frame means the decoder has not drawn yet: keep what the
+        // page already has instead of blanking it.
+        if (lum < 4.0) return null
+        val narrow = android.graphics.Bitmap.createScaledBitmap(frame, 9, frame.height, true)
+        val wash = android.graphics.Bitmap.createScaledBitmap(narrow, 48, frame.height, true)
+        if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) {
+            android.util.Log.i("ZovyraCI", "wash=ok lum=" + lum.toInt() + " expanded=" + expanded)
+        }
+        return wash.asImageBitmap()
+    }
+
     LaunchedEffect(player, expanded) {
-        var ticks = 0
-        // Enlarged, the ground is most of what he sees, so it keeps up with the
-        // film; on the page it is a quiet tint and a slower read is enough.
-        val period = if (expanded) 1_200L else 4_000L
-        while (true) {
-            kotlinx.coroutines.delay(period)
-            val surface = videoView ?: continue
-            val frame = try {
-                surface.getBitmap(48, 27)
-            } catch (t: Throwable) {
-                null
+        if (expanded) {
+            // One read as the player opens, then the strip holds that colour
+            // still for as long as it stays open: a frame that changes under a
+            // paused picture reads as a fault, not as depth.
+            var tries = 0
+            while (tries < 10) {
+                val wash = readWash()
+                if (wash != null) {
+                    enlargedBackdrop = wash
+                    break
+                }
+                tries += 1
+                kotlinx.coroutines.delay(120)
             }
-            if (frame == null || frame.width <= 0) continue
-            var sum = 0.0
-            val pixels = IntArray(frame.width * frame.height)
-            frame.getPixels(pixels, 0, frame.width, 0, 0, frame.width, frame.height)
-            for (pixel in pixels) {
-                sum += (pixel shr 16 and 0xFF) * 0.299 +
-                    (pixel shr 8 and 0xFF) * 0.587 +
-                    (pixel and 0xFF) * 0.114
-            }
-            val lum = sum / pixels.size
-            // A black frame means the decoder has not drawn yet: keep what the
-            // page already has instead of blanking it.
-            if (lum < 4.0) continue
-            val narrow = android.graphics.Bitmap.createScaledBitmap(frame, 9, frame.height, true)
-            val wash = android.graphics.Bitmap.createScaledBitmap(narrow, 48, frame.height, true)
-            enlargedBackdrop = wash.asImageBitmap()
-            ticks += 1
-            if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS && ticks % 5 == 1) {
-                android.util.Log.i("ZovyraCI", "wash=ok lum=" + lum.toInt())
+        } else {
+            // On the page it is a quiet tint, so a slower read is enough.
+            while (true) {
+                kotlinx.coroutines.delay(4_000L)
+                val wash = readWash() ?: continue
+                enlargedBackdrop = wash
             }
         }
     }
