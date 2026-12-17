@@ -167,7 +167,7 @@ fun ContentPage(
             // Landscape leaves a strip above and below for the controls, so
             // nothing has to be drawn on the film.
             val pictureH = (maxWidth / aspect)
-                .coerceAtMost(maxHeight * if (wide) 0.76f else 0.86f)
+                .coerceAtMost(maxHeight * if (wide) 0.66f else 0.86f)
             val pictureW = pictureH * aspect
             Box(
                 Modifier
@@ -228,7 +228,7 @@ fun ContentPage(
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                            .padding(horizontal = 14.dp, vertical = if (wide) 2.dp else 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         GearGlyph { onSettings() }
