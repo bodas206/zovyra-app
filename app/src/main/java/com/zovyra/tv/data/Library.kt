@@ -177,6 +177,9 @@ object Library {
     ): Downloaded? = withContext(Dispatchers.IO) {
         val safeName = title.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().ifBlank { "zovyra" }
         val fileName = safeName + "-" + workId.hashCode().toString().takeLast(6) + ".mp4"
+        // A copy already on disk is not touched until the new one is whole: a
+        // second attempt that fails must not take away the film he has.
+        val kept = downloads(context).firstOrNull { it.workId == workId && it.done }
         var row = Downloaded(workId, title, poster, "", 0, 0, false, false, url, referer)
         var mediaUri: android.net.Uri? = null
         var publicFile: java.io.File? = null
@@ -218,7 +221,9 @@ object Library {
                 row = row.copy(path = file.absolutePath)
             }
             row = row.copy(totalBytes = total)
-            writeDownloads(context, listOf(row) + downloads(context).filterNot { it.workId == workId })
+            if (kept == null) {
+                writeDownloads(context, listOf(row) + downloads(context).filterNot { it.workId == workId })
+            }
             connection.inputStream.use { input ->
                 output.use { sink ->
                     val buffer = ByteArray(64 * 1024)
@@ -231,7 +236,7 @@ object Library {
                         written += read
                         row = row.copy(bytes = written)
                         onProgress(row)
-                        if (written - lastWrite >= 4L * 1024 * 1024) {
+                        if (written - lastWrite >= 4L * 1024 * 1024 && kept == null) {
                             lastWrite = written
                             writeDownloads(
                                 context,
@@ -263,8 +268,13 @@ object Library {
             // The row stays, marked, with where it came from: a download that
             // vanishes on failure reads as the app losing his film. A tap on it
             // tries again.
-            row = row.copy(path = "", bytes = 0, done = false, failed = true)
-            writeDownloads(context, listOf(row) + downloads(context).filterNot { it.workId == workId })
+            if (kept != null) {
+                // The copy on disk stays exactly as it was.
+                writeDownloads(context, listOf(kept) + downloads(context).filterNot { it.workId == workId })
+            } else {
+                row = row.copy(path = "", bytes = 0, done = false, failed = true)
+                writeDownloads(context, listOf(row) + downloads(context).filterNot { it.workId == workId })
+            }
             null
         }
     }

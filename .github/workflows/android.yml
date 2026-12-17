@@ -215,7 +215,7 @@ jobs:
             # A download that fails keeps its row and says so instead of
             # vanishing: one bad address proves the state.
             adb shell am force-stop com.zovyra.beta
-            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e demo "love" --ez autoopen true -e testdownload "https://download.samplelib.com/mp4/no-such-file.mp4"
+            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e demo "possible" --ez autoopen true -e testdownload "https://download.samplelib.com/mp4/no-such-file.mp4"
             sleep 22
             adb shell am force-stop com.zovyra.beta
             adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e screen downloads
