@@ -53,9 +53,17 @@ import com.zovyra.tv.ui.theme.Zv
 
 /** One work, as search returns it: one row per work, never one per source. */
 data class Work(
+    val id: String = "",
     val title: String,
     val fact: String = "",
     val poster: ImageBitmap? = null
+)
+
+/** What a card's own control shows: nothing, a ring filling, or the saved tick. */
+data class CardDownload(
+    val progress: Float = 0f,
+    val done: Boolean = false,
+    val failed: Boolean = false
 )
 
 /** A poster seam, so a JVM render can show real artwork without a device. */
@@ -76,6 +84,8 @@ fun SearchScreen(
     onQueryChange: (String) -> Unit = {},
     loading: Boolean = false,
     focus: Boolean = false,
+    downloads: Map<String, CardDownload> = emptyMap(),
+    onDownload: (Work) -> Unit = {},
     /** The diagnostic build's only difference: the failure, in words, on screen. */
     diagnostic: String = "",
     onRetry: () -> Unit = {}
@@ -177,11 +187,78 @@ fun SearchScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     items(results.size) { index ->
-                        WorkCard(results[index], onOpen, showFact)
+                        val work = results[index]
+                        WorkCard(work, onOpen, showFact, downloads[work.id], onDownload)
                     }
                 }
             }
             }
+        }
+    }
+}
+
+/**
+ * The card's own download control, on the artwork itself. Nothing while the
+ * card is just a result, a ring that fills while the film comes down, the
+ * tick once it is on the phone, and the arrow again if it stopped.
+ */
+@Composable
+private fun CardDownloadControl(
+    state: CardDownload?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val done = state?.done == true
+    val running = state != null && !done && !state.failed
+    Box(
+        modifier
+            .size(30.dp)
+            .clip(RoundedCornerShape(15.dp))
+            .background(Color.Black.copy(alpha = 0.56f))
+            .clickable(enabled = !running) { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        when {
+            done -> androidx.compose.foundation.Canvas(Modifier.size(15.dp)) {
+                val stroke = size.minDimension * 0.16f
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(size.width * 0.14f, size.height * 0.52f)
+                    lineTo(size.width * 0.40f, size.height * 0.78f)
+                    lineTo(size.width * 0.88f, size.height * 0.22f)
+                }
+                drawPath(
+                    path = path,
+                    color = Zv.Purple,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        width = stroke,
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                        join = androidx.compose.ui.graphics.StrokeJoin.Round
+                    )
+                )
+            }
+            running -> androidx.compose.foundation.Canvas(Modifier.size(16.dp)) {
+                val stroke = size.minDimension * 0.14f
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.22f),
+                    radius = size.minDimension / 2f - stroke / 2f,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke)
+                )
+                drawArc(
+                    color = Color.White.copy(alpha = 0.95f),
+                    startAngle = -90f,
+                    sweepAngle = 360f * (state?.progress ?: 0f).coerceIn(0f, 1f),
+                    useCenter = false,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        width = stroke,
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round
+                    )
+                )
+            }
+            else -> Text(
+                "\u2935",
+                color = Color.White.copy(alpha = 0.94f),
+                fontSize = 15.sp
+            )
         }
     }
 }
@@ -194,7 +271,13 @@ fun SearchScreen(
  * shape and corner radius as a real poster, so the grid stays even.
  */
 @Composable
-private fun WorkCard(work: Work, onOpen: (Work) -> Unit, showFact: Boolean) {
+private fun WorkCard(
+    work: Work,
+    onOpen: (Work) -> Unit,
+    showFact: Boolean,
+    state: CardDownload?,
+    onDownload: (Work) -> Unit
+) {
     val poster = work.poster ?: LocalWorkPoster.current
     Column(
         Modifier
@@ -219,6 +302,15 @@ private fun WorkCard(work: Work, onOpen: (Work) -> Unit, showFact: Boolean) {
             } else {
                 GeneratedCover(work.title, work.fact)
             }
+            // The card's own control, on the artwork: a ring that fills while
+            // the film comes down, then the tick that says it is here.
+            CardDownloadControl(
+                state = state,
+                onClick = { onDownload(work) },
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(8.dp)
+            )
         }
         Spacer(Modifier.height(8.dp))
         Text(

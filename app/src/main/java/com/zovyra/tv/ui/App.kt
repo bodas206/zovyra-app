@@ -30,7 +30,8 @@ fun App(
     demoPinned: Boolean = false,
     testDownloadUrl: String = "",
     demoScreen: String? = null,
-    autoDownload: Boolean = false
+    autoDownload: Boolean = false,
+    cardDownloadDemo: Boolean = false
 ) {
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
     var query by remember { mutableStateOf("") }
@@ -40,6 +41,10 @@ fun App(
     var diagnostic by remember { mutableStateOf("") }
     // Where the player goes back to: the list it was opened from.
     var watchBack by remember { mutableStateOf<Screen>(Screen.Results) }
+    // What each result card's own control shows, by work id.
+    var cardStates by remember {
+        mutableStateOf<Map<String, com.zovyra.tv.ui.CardDownload>>(emptyMap())
+    }
     var autoOpenId by remember { mutableStateOf<String?>(null) }
     // What the mini player resumes into when it is tapped.
     var lastWatch by remember { mutableStateOf<Screen.Watch?>(null) }
@@ -120,6 +125,74 @@ fun App(
                         }
                     }
                 }
+        }
+    }
+
+    // Seed the cards from what is already on the phone.
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        cardStates = Library.downloads(context).associate { d ->
+            d.workId to com.zovyra.tv.ui.CardDownload(
+                progress = if (d.done) 1f else d.progress,
+                done = d.done,
+                failed = d.failed
+            )
+        }
+    }
+
+    fun downloadFromCard(work: Work, fixedUrl: String = "") {
+        if (cardStates[work.id]?.done == true) return
+        cardStates = cardStates + (work.id to com.zovyra.tv.ui.CardDownload(0f))
+        scope.launch {
+            val candidate = if (fixedUrl.isNotBlank()) {
+                StreamCandidate(url = fixedUrl, source = "")
+            } else runCatching {
+                if (work.kind == Work.Kind.SERIES) {
+                    val all = Catalog.episodes(work)
+                    val first = displayEpisodes(all).firstOrNull()
+                    if (first != null) {
+                        Catalog.streamsFor(work, all.filter { it.number == first.number })
+                    } else {
+                        Catalog.streams(work)
+                    }
+                } else {
+                    Catalog.streams(work)
+                }
+            }.getOrNull()?.candidates?.firstOrNull()
+            if (candidate == null) {
+                cardStates = cardStates + (work.id to com.zovyra.tv.ui.CardDownload(0f, failed = true))
+                return@launch
+            }
+            Library.download(
+                context = context,
+                workId = work.id,
+                title = work.title,
+                poster = work.poster,
+                url = candidate.url,
+                referer = candidate.referer
+            ) { progress ->
+                cardStates = cardStates + (
+                    work.id to com.zovyra.tv.ui.CardDownload(
+                        progress = progress.progress,
+                        done = progress.done
+                    )
+                    )
+            }
+            val after = Library.downloads(context).firstOrNull { it.workId == work.id }
+            cardStates = cardStates + (
+                work.id to com.zovyra.tv.ui.CardDownload(
+                    progress = if (after?.done == true) 1f else 0f,
+                    done = after?.done == true,
+                    failed = after == null || after.failed
+                )
+                )
+        }
+    }
+
+    // A test run can drive the card's own control without a finger: the first
+    // result starts downloading, so the ring and the tick can be photographed.
+    androidx.compose.runtime.LaunchedEffect(results, cardDownloadDemo) {
+        if (cardDownloadDemo && results.isNotEmpty()) {
+            downloadFromCard(results.first(), testDownloadUrl)
         }
     }
 
@@ -219,6 +292,7 @@ fun App(
             query = query,
             results = results.map { work ->
                 com.zovyra.tv.ui.Work(
+                    id = work.id,
                     title = work.title,
                     fact = work.year.ifBlank { if (work.kind == Work.Kind.SERIES) "مسلسل" else "" },
                     poster = posters[work.poster.ifBlank { resolvedPosters[work.id].orEmpty() }]
@@ -227,6 +301,10 @@ fun App(
             onBack = { screen = Screen.Home },
             onOpen = { row ->
                 results.firstOrNull { it.title == row.title }?.let { open(it) }
+            },
+            downloads = cardStates,
+            onDownload = { row ->
+                results.firstOrNull { it.title == row.title }?.let { downloadFromCard(it) }
             },
             onQueryChange = { text ->
                 query = text

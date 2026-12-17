@@ -63,6 +63,8 @@ class MainActivity : ComponentActivity() {
                 testDownloadUrl = intent.getStringExtra("testdownload") ?: "",
                         demoScreen = demoScreen,
                         autoDownload = autoDownload,
+                        cardDownloadDemo = if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS)
+                            intent?.getBooleanExtra("carddownload", false) ?: false else false,
                         demoQuery = demo,
                         demoStreamUrl = demoStream,
                         demoStreamReferer = demoReferer,

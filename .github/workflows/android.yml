@@ -101,6 +101,19 @@ jobs:
             sleep 35
             adb exec-out screencap -p > screens/03-results.png
 
+            # The card's own control: a real film coming down, photographed
+            # while the ring is still filling.
+            adb shell am force-stop com.zovyra.beta
+            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e demo "love" --ez carddownload true
+            sleep 26
+            adb exec-out screencap -p > screens/18-card-ring.png
+            adb shell am force-stop com.zovyra.beta
+            # And the same card once a small file has landed: the tick.
+            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e demo "love" --ez carddownload true -e testdownload "https://download.samplelib.com/mp4/sample-5s.mp4"
+            sleep 28
+            adb exec-out screencap -p > screens/19-card-saved.png
+            adb shell am force-stop com.zovyra.beta
+
             # 3. Open the first result straight from the app: one launch, no
             # handoff, nothing for the harness to get wrong.
             adb shell am force-stop com.zovyra.beta
