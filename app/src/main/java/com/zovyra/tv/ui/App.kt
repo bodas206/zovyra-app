@@ -38,6 +38,8 @@ fun App(
     var loading by remember { mutableStateOf(false) }
     var recent by remember { mutableStateOf<List<String>>(emptyList()) }
     var diagnostic by remember { mutableStateOf("") }
+    // Where the player goes back to: the list it was opened from.
+    var watchBack by remember { mutableStateOf<Screen>(Screen.Results) }
     var autoOpenId by remember { mutableStateOf<String?>(null) }
     // What the mini player resumes into when it is tapped.
     var lastWatch by remember { mutableStateOf<Screen.Watch?>(null) }
@@ -250,9 +252,12 @@ fun App(
         }
 
         is Screen.Downloads -> {
+            var saved by remember { mutableStateOf<List<com.zovyra.tv.data.Downloaded>>(emptyList()) }
             var rows by remember { mutableStateOf<List<LibraryRow>>(emptyList()) }
             androidx.compose.runtime.LaunchedEffect(Unit) {
-                rows = Library.downloads(context).map { d ->
+                val list = Library.downloads(context)
+                saved = list
+                rows = list.map { d ->
                     LibraryRow(
                         title = d.title,
                         detail = if (d.done) "محفوظ · " + megabytes(d.bytes) else "بينزل · " + (d.progress * 100).toInt() + "%",
@@ -265,7 +270,28 @@ fun App(
                 title = "التحميلات",
                 emptyLine = "مفيش تحميلات لسه",
                 rows = rows,
-                onBack = { screen = Screen.Home }
+                onBack = { screen = Screen.Home },
+                // A saved row plays from the file on the phone, with no network
+                // and no resolving: the film he already has, opened where it is.
+                onOpen = { index ->
+                    val row = saved.getOrNull(index)
+                    if (row != null && row.done && row.path.isNotBlank()) {
+                        watchBack = Screen.Downloads
+                        screen = Screen.Watch(
+                            work = com.zovyra.tv.data.Work(
+                                id = row.workId,
+                                title = row.title,
+                                poster = row.poster
+                            ),
+                            streams = listOf(
+                                com.zovyra.tv.data.StreamCandidate(url = row.path, source = "")
+                            ),
+                            episodes = emptyList(),
+                            allEpisodes = emptyList(),
+                            startIndex = 0
+                        )
+                    }
+                }
             )
         }
 
@@ -299,7 +325,7 @@ fun App(
             startPinned = demoPinned,
             testDownloadUrl = testDownloadUrl,
             onViewDownloads = { screen = Screen.Downloads },
-            onBack = { screen = Screen.Results },
+            onBack = { screen = watchBack },
             onSelectEpisode = { episode ->
                 loading = true
                 scope.launch {
