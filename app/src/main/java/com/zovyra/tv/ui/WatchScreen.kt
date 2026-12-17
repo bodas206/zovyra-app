@@ -391,11 +391,13 @@ fun WatchScreen(
                 context.startActivity(android.content.Intent.createChooser(send, "مشاركة"))
             },
             onViewDownloads = onViewDownloads,
+            // Coming down out of an enlarged player returns to this page, not
+            // out of the film: the work keeps playing where it was.
             onMinimize = {
                 activity?.requestedOrientation =
                     android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                 expanded = false
-                onBack()
+                wide = false
             },
             onExpand = {
                 wide = false
