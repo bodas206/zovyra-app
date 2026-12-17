@@ -157,7 +157,7 @@ fun SearchScreen(
                 SkeletonGrid()
             } else if (results.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("مفيش بحث", color = Zv.Muted, fontSize = 15.sp)
+                    Text("مش موجود", color = Zv.Muted, fontSize = 15.sp)
                 }
             } else {
                 Text(
