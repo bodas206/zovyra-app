@@ -223,7 +223,7 @@ fun ContentPage(
                         Modifier
                             .fillMaxSize()
                             .background(
-                                Color.Black.copy(alpha = if (playing) 0.28f else 0.52f)
+                                Color.Black.copy(alpha = if (playing) 0.16f else 0.52f)
                             )
                     )
                 }
@@ -301,7 +301,7 @@ fun ContentPage(
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 34.dp),
+                            .padding(bottom = 48.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
