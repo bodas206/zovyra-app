@@ -180,7 +180,9 @@ fun ContentPage(
                         detectDragGestures(
                             onDragStart = { dragY = 0f },
                             onDragEnd = {
-                                if (dragY > 120f) onExpand()
+                                // Down inside the tall player goes back to the
+                                // page it came from.
+                                if (dragY > 120f) onMinimize()
                                 dragY = 0f
                             },
                             onDragCancel = { dragY = 0f }
@@ -340,7 +342,22 @@ fun ContentPage(
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             Spacer(Modifier.height(headerH))
             Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 12.dp, top = 12.dp)
+                    // The block under the picture: pull it down and the tall
+                    // player opens, the block travelling with the finger.
+                    .pointerInput(Unit) {
+                        detectDragGestures(
+                            onDragStart = { dragY = 0f },
+                            onDragEnd = {
+                                if (dragY > 90f) onExpand()
+                                dragY = 0f
+                            },
+                            onDragCancel = { dragY = 0f }
+                        ) { _, amount -> dragY += amount.y }
+                    }
+                    .graphicsLayer { translationY = dragY * 0.4f },
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
@@ -475,6 +492,19 @@ fun ContentPage(
                         .fillMaxWidth()
                         .height(pictureH)
                         .then(picturePlacement)
+                        // Pull up on the picture and it follows the finger,
+                        // then opens the wide player.
+                        .pointerInput(Unit) {
+                            detectDragGestures(
+                                onDragStart = { dragY = 0f },
+                                onDragEnd = {
+                                    if (dragY < -110f) onExpandWide()
+                                    dragY = 0f
+                                },
+                                onDragCancel = { dragY = 0f }
+                            ) { _, amount -> dragY += amount.y }
+                        }
+                        .graphicsLayer { translationY = dragY * 0.5f }
                         .then(
                             if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) Modifier.onSizeChanged {
                                 android.util.Log.i("ZovyraCI", "pictureBox=" + it.height)
@@ -492,42 +522,6 @@ fun ContentPage(
 
                 val shown = !pinned || controls
 
-
-                if (shown) Row(
-                    Modifier.fillMaxWidth().padding(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        if (pinned) "⌄" else "رجوع",
-                        color = Color.White.copy(alpha = 0.94f),
-                        fontSize = if (pinned) 22.sp else 12.sp,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { onBack() }
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                    Spacer(Modifier.weight(1f))
-                    if (pinned) {
-                        // The set he named, and nothing else: play/pause in the
-                        // middle, download and enlarge here. Each one works.
-                        Text(
-                            "⤓",
-                            color = Color.White.copy(alpha = 0.94f),
-                            fontSize = 17.sp,
-                            modifier = Modifier
-                                .clickable { onDownload() }
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-                    Text(
-                        "⤢",
-                        color = Color.White.copy(alpha = 0.94f),
-                        fontSize = 15.sp,
-                        modifier = Modifier
-                            .clickable { onExpand() }
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
 
                 // The glyph alone: no circle, no plate, nothing behind it.
                 if (shown) Box(
