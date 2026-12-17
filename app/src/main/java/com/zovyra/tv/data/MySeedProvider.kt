@@ -36,6 +36,11 @@ class MySeedProvider : Provider {
     }
 
     override suspend fun streams(work: Work): List<StreamCandidate> {
+        val raw = streamsRaw(work)
+        return raw.filter { looksLikeMedia(it.url) }
+    }
+
+    private suspend fun streamsRaw(work: Work): List<StreamCandidate> {
         val html = Http.get(work.pageUrl, referer = "$base/")
         val mp4 = MP4.find(html)?.value ?: return emptyList()
         return listOf(

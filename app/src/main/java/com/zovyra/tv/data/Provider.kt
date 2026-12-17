@@ -32,6 +32,19 @@ interface Provider {
     suspend fun episodes(work: Work): List<EpisodeRef> = emptyList()
 }
 
+/**
+ * Whether a scraped address is really a media address. A page can yield the
+ * player's own swf or a half-escaped config value, and either one looks like a
+ * stream until the player fails on it: better to drop it where it was found.
+ */
+fun looksLikeMedia(url: String): Boolean {
+    if (!url.startsWith("http://") && !url.startsWith("https://")) return false
+    if (url.contains("&quot;") || url.contains("&amp;") || url.contains("\"")) return false
+    if (url.any { it == ' ' || it == '<' || it == '>' }) return false
+    if (url.endsWith(".swf") || url.contains(".swf?")) return false
+    return true
+}
+
 /** What must happen to a stream before the player can read it. */
 sealed interface Unwrap {
     /** A plain URL that plays as it is. */

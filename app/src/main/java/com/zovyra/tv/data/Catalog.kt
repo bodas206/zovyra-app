@@ -34,11 +34,10 @@ object Catalog {
                 val streams = if (first == null) emptyList() else {
                     provider.streams(provider.detail(first))
                 }
-                val head = streams.firstOrNull()
-                provider.id +
-                    " rows=" + rows.size +
-                    " streams=" + streams.size +
-                    (head?.let { " url=" + it.url.take(60) + " q=" + it.quality } ?: "")
+                provider.id + " rows=" + rows.size + " streams=" + streams.size +
+                    streams.take(3).joinToString("") { s ->
+                        " [" + s.quality.ifBlank { "-" } + " " + s.url.take(70) + "]"
+                    }
             } catch (t: Throwable) {
                 provider.id + " failed " + t::class.java.simpleName + ": " +
                     (t.message ?: "").take(90)

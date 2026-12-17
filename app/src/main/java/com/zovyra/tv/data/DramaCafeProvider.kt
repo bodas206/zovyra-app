@@ -71,6 +71,11 @@ class DramaCafeProvider : Provider {
     }
 
     override suspend fun streams(work: Work): List<StreamCandidate> {
+        val raw = streamsRaw(work)
+        return raw.filter { looksLikeMedia(it.url) }
+    }
+
+    private suspend fun streamsRaw(work: Work): List<StreamCandidate> {
         val playUrl = work.pageUrl.replace("/watch/", "/play/")
         val html = runCatching { Http.get(playUrl, referer = work.pageUrl) }.getOrNull()
             ?: return emptyList()
