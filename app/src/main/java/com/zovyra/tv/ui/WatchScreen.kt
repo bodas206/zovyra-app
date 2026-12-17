@@ -475,7 +475,12 @@ fun WatchScreen(
                     Work.Kind.MOVIE -> "فيلم"
                     else -> ""
                 },
-                if (episodes.isNotEmpty()) episodes.size.toString() + " حلقة" else ""
+                when {
+                    episodes.isEmpty() -> ""
+                    episodes.size == 1 -> "حلقة واحدة"
+                    episodes.size == 2 -> "حلقتين"
+                    else -> episodes.size.toString() + " حلقة"
+                }
             ).filter { it.isNotBlank() }.joinToString(" · "),
             episodes = if (work.kind == Work.Kind.SERIES && episodes.size > 1) episodes else emptyList(),
             currentEpisode = startEpisode,

@@ -427,44 +427,47 @@ fun ContentPage(
                             modifier = Modifier.padding(top = 4.dp)
                         )
                     }
-                    // The page's one action, under the title at the reading
-                    // edge and named, so it reads as a button rather than a
-                    // mark stranded at the far side of the row.
+                    // The page's actions, together under the title at the
+                    // reading edge: a named download, and the bell beside it
+                    // when this series is still running.
                     Row(
-                        Modifier
-                            .padding(top = 10.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(Color.White.copy(alpha = 0.07f))
-                            .clickable { onDownload() }
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        Modifier.padding(top = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            "\u2935",
-                            color = Zv.Text.copy(alpha = 0.92f),
-                            fontSize = 16.sp
-                        )
-                        Spacer(Modifier.size(8.dp))
-                        Text(
-                            "\u062A\u062D\u0645\u064A\u0644",
-                            color = Zv.Text.copy(alpha = 0.92f),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-                // The bell sits on the title line, at the far side from the
-                // name: it belongs to the series, not to the episode playing.
-                if (bell) {
-                    Box(
-                        Modifier
-                            .padding(start = 8.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                            .clickable { onBell() }
-                            .padding(8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        BellGlyph(on = bellOn)
+                        Row(
+                            Modifier
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(Color.White.copy(alpha = 0.07f))
+                                .clickable { onDownload() }
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "\u2935",
+                                color = Zv.Text.copy(alpha = 0.92f),
+                                fontSize = 16.sp
+                            )
+                            Spacer(Modifier.size(8.dp))
+                            Text(
+                                "\u062A\u062D\u0645\u064A\u0644",
+                                color = Zv.Text.copy(alpha = 0.92f),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                        if (bell) {
+                            Box(
+                                Modifier
+                                    .padding(start = 8.dp)
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(Color.White.copy(alpha = 0.07f))
+                                    .clickable { onBell() }
+                                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                BellGlyph(on = bellOn)
+                            }
+                        }
                     }
                 }
             }
