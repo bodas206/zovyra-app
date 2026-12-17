@@ -245,6 +245,22 @@ fun WatchScreen(
         }
     }
 
+    // CI only: a small file through the very same download path, so the
+    // downloads screen and the phone's own Downloads folder can be checked
+    // without pulling a two-hour film down a test runner.
+    LaunchedEffect(testDownloadUrl) {
+        if (testDownloadUrl.isNotBlank()) {
+            com.zovyra.tv.data.Library.download(
+                context = context,
+                workId = "sample",
+                title = "ZOVYRA sample",
+                poster = "",
+                url = testDownloadUrl,
+                referer = ""
+            ) { }
+        }
+    }
+
     // CI only: save the stream that is playing, so the downloads screen has a
     // real file in it rather than a promise.
     LaunchedEffect(streams, autoDownload) {
