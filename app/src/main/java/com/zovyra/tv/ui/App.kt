@@ -294,17 +294,27 @@ fun App(
                 com.zovyra.tv.ui.Work(
                     id = work.id,
                     title = work.title,
-                    fact = work.year.ifBlank { if (work.kind == Work.Kind.SERIES) "مسلسل" else "" },
+                    // The type word has its own line under the name, and the
+                    // year sits beside it: the two things a card needs to say
+                    // and the name itself never has to carry.
+                    fact = listOf(
+                        when (work.kind) {
+                            com.zovyra.tv.data.Work.Kind.SERIES -> "مسلسل"
+                            com.zovyra.tv.data.Work.Kind.MOVIE -> "فيلم"
+                            else -> ""
+                        },
+                        work.year
+                    ).filter { it.isNotBlank() }.joinToString(" · "),
                     poster = posters[work.poster.ifBlank { resolvedPosters[work.id].orEmpty() }]
                 )
             },
             onBack = { screen = Screen.Home },
             onOpen = { row ->
-                results.firstOrNull { it.title == row.title }?.let { open(it) }
+                results.firstOrNull { it.id == row.id }?.let { open(it) }
             },
             downloads = cardStates,
             onDownload = { row ->
-                results.firstOrNull { it.title == row.title }?.let { downloadFromCard(it) }
+                results.firstOrNull { it.id == row.id }?.let { downloadFromCard(it) }
             },
             onQueryChange = { text ->
                 query = text

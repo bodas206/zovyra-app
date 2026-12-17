@@ -176,7 +176,6 @@ fun SearchScreen(
                     fontSize = 12.sp,
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 10.dp)
                 )
-                val showFact = results.map { it.fact }.distinct().size > 1
                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                     columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2),
                     modifier = Modifier.fillMaxSize(),
@@ -188,7 +187,7 @@ fun SearchScreen(
                 ) {
                     items(results.size) { index ->
                         val work = results[index]
-                        WorkCard(work, onOpen, showFact, downloads[work.id], onDownload)
+                        WorkCard(work, onOpen, downloads[work.id], onDownload)
                     }
                 }
             }
@@ -274,7 +273,6 @@ private fun CardDownloadControl(
 private fun WorkCard(
     work: Work,
     onOpen: (Work) -> Unit,
-    showFact: Boolean,
     state: CardDownload?,
     onDownload: (Work) -> Unit
 ) {
@@ -319,11 +317,12 @@ private fun WorkCard(
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
+            style = titleStyle(work.title),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
         )
-        if (showFact && work.fact.isNotBlank()) {
+        if (work.fact.isNotBlank()) {
             Spacer(Modifier.height(3.dp))
             Text(
                 work.fact,
@@ -336,6 +335,17 @@ private fun WorkCard(
         }
     }
 }
+
+/**
+ * A name is read in its own direction. The screen is Arabic, so a Latin title
+ * inside it is laid out right to left unless it says otherwise, and the words
+ * come apart: the name is Latin, so the name is left to right.
+ */
+private fun titleStyle(title: String): androidx.compose.ui.text.TextStyle =
+    if (title.any { it in '\u0600'..'\u06FF' }) androidx.compose.ui.text.TextStyle()
+    else androidx.compose.ui.text.TextStyle(
+        textDirection = androidx.compose.ui.text.style.TextDirection.Ltr
+    )
 
 /** The cover for a work nobody gave us artwork for: brand gradient, own title. */
 @Composable

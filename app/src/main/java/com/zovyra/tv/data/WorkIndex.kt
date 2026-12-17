@@ -77,7 +77,7 @@ object WorkIndex {
         for (row in singles) {
             works += Work(
                 id = row.url,
-                title = row.title,
+                title = Titles.display(row.title),
                 year = row.year.ifBlank { Titles.yearOf(row.title) },
                 kind = row.kind,
                 poster = row.poster,
@@ -91,5 +91,5 @@ object WorkIndex {
 
     /** The shortest of the names, with the release noise already gone. */
     private fun displayTitle(rows: List<TitleRow>): String =
-        rows.map { it.title }.minByOrNull { it.length } ?: ""
+        Titles.display(rows.map { it.title }.minByOrNull { it.length } ?: "")
 }

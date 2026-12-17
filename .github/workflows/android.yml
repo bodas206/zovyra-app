@@ -114,6 +114,15 @@ jobs:
             adb exec-out screencap -p > screens/19-card-saved.png
             adb shell am force-stop com.zovyra.beta
 
+            # The name on the card, with a type word in the source's own row:
+            # the type belongs on its own line, never inside the name, and the
+            # year must stay on screen.
+            adb shell am force-stop com.zovyra.beta
+            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e demo "jack"
+            sleep 35
+            adb exec-out screencap -p > screens/20-card-name.png
+            adb shell am force-stop com.zovyra.beta
+
             # 3. Open the first result straight from the app: one launch, no
             # handoff, nothing for the harness to get wrong.
             adb shell am force-stop com.zovyra.beta

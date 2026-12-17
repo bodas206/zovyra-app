@@ -47,6 +47,34 @@ object Titles {
         return t.split(' ').filter { it.isNotBlank() && it !in NOISE }
     }
 
+    private val TYPE_WORDS = Regex("(?<![\\p{L}])(فيلم|مسلسل|مسلسلات|برنامج|انمي|أنمي|فيلم انمي)(?![\\p{L}])")
+
+    private val TRAILING_YEAR = Regex("\\s*[(\\[]?(19\\d{2}|20\\d{2})[)\\]]?\\s*$")
+
+    /**
+     * The name on the card, and nothing else.
+     *
+     * A source writes its rows the way its own page reads: «فيلم Jack & Lou»,
+     * «مسلسل كذا». That type word is not part of the name, and inside a card it
+     * is worse than noise: an Arabic word in the middle of a Latin title gets
+     * reordered by the bidi rules and the name comes apart across two lines.
+     * The type is shown once, on its own line, by the card itself.
+     *
+     * The release year goes the same way: the card prints it on that line, so
+     * leaving it in the name only pushes the name into an ellipsis.
+     */
+    fun display(title: String): String {
+        var t = TYPE_WORDS.replace(title.trim(), " ")
+        val withoutYear = TRAILING_YEAR.replace(t, " ")
+        // «Blade Runner 2049» is a name, not a release year with a name in
+        // front of it: a year only leaves when a name is left behind.
+        val words = withoutYear.trim().split(' ').filter { it.isNotBlank() }
+        if (words.size >= 2) t = withoutYear
+        t = Regex("\\s+").replace(t, " ").trim()
+        t = t.trim(' ', '-', ':', '·', '|', ',', '.')
+        return t.ifBlank { title.trim() }
+    }
+
     /** The Latin words of a title: the original name, when the page kept it. */
     fun latinWords(title: String): List<String> =
         words(title).filter { w -> w.length >= 3 && w.all { c -> c.code < 128 } }
