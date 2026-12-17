@@ -190,13 +190,17 @@ jobs:
             # has actually produced on the device: open the picture, let the
             # download begin, then look at the downloads screen.
             adb shell am force-stop com.zovyra.beta
-            # No autodownload here: that pulls the whole film. The small file
-            # below goes through the same download path.
-            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e demo "love" --ez autoopen true
-            sleep 25
+            # A download that fails keeps its row and says so instead of
+            # vanishing. It runs before the good one, so the failed state is
+            # photographed on its own rather than mixed up with the saved row.
+            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e demo "love" --ez autoopen true -e testdownload "https://download.samplelib.com/mp4/no-such-file.mp4"
+            sleep 22
             adb shell am force-stop com.zovyra.beta
             adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e screen downloads
-            sleep 8
+            sleep 6
+            adb exec-out screencap -p > screens/17-download-failed.png
+            # The good file, through the same path, so the row that failed
+            # becomes the row that is saved.
             adb shell am force-stop com.zovyra.beta
             adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e demo "love" --ez autoopen true -e testdownload "https://download.samplelib.com/mp4/sample-5s.mp4"
             sleep 30
@@ -212,15 +216,6 @@ jobs:
             adb shell am force-stop com.zovyra.beta
             adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e screen downloads
             sleep 6
-            # A download that fails keeps its row and says so instead of
-            # vanishing: one bad address proves the state.
-            adb shell am force-stop com.zovyra.beta
-            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e demo "possible" --ez autoopen true -e testdownload "https://download.samplelib.com/mp4/no-such-file.mp4"
-            sleep 22
-            adb shell am force-stop com.zovyra.beta
-            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e screen downloads
-            sleep 6
-            adb exec-out screencap -p > screens/17-download-failed.png
             # Proof that the file is in the phone's own Downloads, not inside
             # the app: list the public folder and ask MediaStore about it.
             adb shell ls -l /sdcard/Download > screens/downloads-dir.txt || true
