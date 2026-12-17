@@ -282,13 +282,22 @@ fun App(
                     // A failed row tries again from where it came from.
                     if (row != null && row.failed && row.url.isNotBlank()) {
                         scope.launch {
+                            // Resolve the film again before trying: an address
+                            // from hours ago may be signed out of life, and a
+                            // retry that fails again reads as the app giving up.
+                            val fresh = runCatching {
+                                val found = Catalog.search(row.title).works
+                                val again = found.firstOrNull { it.id == row.workId }
+                                    ?: found.firstOrNull { it.title.trim() == row.title.trim() }
+                                again?.let { Catalog.streams(it).candidates.firstOrNull() }
+                            }.getOrNull()
                             Library.download(
                                 context = context,
                                 workId = row.workId,
                                 title = row.title,
                                 poster = row.poster,
-                                url = row.url,
-                                referer = row.referer
+                                url = fresh?.url ?: row.url,
+                                referer = fresh?.referer ?: row.referer
                             ) { progress ->
                                 rows = rows.mapIndexed { at, shown ->
                                     if (at == index) shown.copy(
@@ -297,9 +306,9 @@ fun App(
                                     ) else shown
                                 }
                             }
-                            val fresh = Library.downloads(context)
-                            saved = fresh
-                            rows = fresh.map { d ->
+                            val after = Library.downloads(context)
+                            saved = after
+                            rows = after.map { d ->
                                 LibraryRow(
                                     title = d.title,
                                     detail = when {
