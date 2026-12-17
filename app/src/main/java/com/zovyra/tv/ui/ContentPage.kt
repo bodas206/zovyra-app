@@ -285,14 +285,25 @@ fun ContentPage(
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, bottom = 46.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.Start),
+                            .padding(start = 14.dp, end = 14.dp, bottom = 44.dp),
+                        horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        TallAction("\u2935") { onDownload() }
-                        TallAction("\u2197") { onShare() }
-                        TallAction(if (saved) "\u2605" else "\uFF0B", if (saved) Zv.Purple else Color.White) {
-                            onSave()
+                        // One capsule holds the three, so they read as a group
+                        // over any frame, dark or bright.
+                        Row(
+                            Modifier
+                                .clip(RoundedCornerShape(26.dp))
+                                .background(Color.Black.copy(alpha = 0.34f))
+                                .padding(horizontal = 6.dp, vertical = 3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TallAction("\u2935") { onDownload() }
+                            TallAction("\u2197") { onShare() }
+                            TallAction(if (saved) "\u2605" else "\uFF0B", if (saved) Zv.Purple else Color.White) {
+                                onSave()
+                            }
                         }
                     }
                 }
@@ -747,9 +758,8 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFilmGround(
 private fun TallAction(glyph: String, tint: Color = Color.White, onClick: () -> Unit) {
     Box(
         Modifier
-            .size(42.dp)
-            .clip(RoundedCornerShape(21.dp))
-            .background(Color.Black.copy(alpha = 0.42f))
+            .size(40.dp)
+            .clip(RoundedCornerShape(20.dp))
             .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
