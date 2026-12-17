@@ -246,24 +246,6 @@ fun ContentPage(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         GearGlyph { onSettings() }
-                        Spacer(Modifier.size(10.dp))
-                        Text(
-                            "\u2935",
-                            color = Color.White.copy(alpha = 0.92f),
-                            fontSize = 20.sp,
-                            modifier = Modifier
-                                .clickable { onDownload() }
-                                .padding(6.dp)
-                        )
-                        Spacer(Modifier.size(4.dp))
-                        Text(
-                            if (saved) "\u2605" else "\uFF0B",
-                            color = if (saved) Zv.Purple else Color.White.copy(alpha = 0.92f),
-                            fontSize = 20.sp,
-                            modifier = Modifier
-                                .clickable { onSave() }
-                                .padding(6.dp)
-                        )
                         if (wide) {
                             Spacer(Modifier.size(10.dp))
                             Text(
@@ -298,14 +280,20 @@ fun ContentPage(
                             .padding(horizontal = 16.dp, vertical = 2.dp)
                     )
                     Spacer(Modifier.weight(1f))
+                    // The three things the player can do, together at the
+                    // reading edge above the seek bar: download, share, save.
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 48.dp),
-                        horizontalArrangement = Arrangement.Center,
+                            .padding(start = 16.dp, end = 16.dp, bottom = 46.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.Start),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        TallAction("\u2935") { onDownload() }
                         TallAction("\u2197") { onShare() }
+                        TallAction(if (saved) "\u2605" else "\uFF0B", if (saved) Zv.Purple else Color.White) {
+                            onSave()
+                        }
                     }
                 }
             }
@@ -756,7 +744,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFilmGround(
 
 /** One action of the tall player, on the colour under the picture. */
 @Composable
-private fun TallAction(glyph: String, onClick: () -> Unit) {
+private fun TallAction(glyph: String, tint: Color = Color.White, onClick: () -> Unit) {
     Box(
         Modifier
             .size(42.dp)
@@ -765,7 +753,7 @@ private fun TallAction(glyph: String, onClick: () -> Unit) {
             .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
-        Text(glyph, color = Color.White.copy(alpha = 0.96f), fontSize = 18.sp)
+        Text(glyph, color = tint.copy(alpha = 0.96f), fontSize = 18.sp)
     }
 }
 
