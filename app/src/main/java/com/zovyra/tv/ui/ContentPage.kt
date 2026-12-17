@@ -286,7 +286,9 @@ fun ContentPage(
                         Modifier
                             .fillMaxWidth()
                             .padding(start = 14.dp, end = 14.dp, bottom = 44.dp),
-                        horizontalArrangement = Arrangement.End,
+                        // Start, not End: in a right-to-left layout Start is
+                        // the right edge, which is where the reading starts.
+                        horizontalArrangement = Arrangement.Start,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         // One capsule holds the three, so they read as a group
