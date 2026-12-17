@@ -128,7 +128,15 @@ private fun grabFrame(
             if (lum > 42.0) break
         }
         retriever.release()
-        best?.asImageBitmap()
+        // A frame squeezed to 56 columns still has hard columns in it, and
+        // stretching them up the page draws stripes. Squeezing it to ten and
+        // back softens them into a wash, while the rows stay where they were so
+        // the colour still lines up with the picture.
+        best?.let { frame ->
+            val narrow = android.graphics.Bitmap.createScaledBitmap(frame, 10, frame.height, true)
+            android.graphics.Bitmap.createScaledBitmap(narrow, 56, frame.height, true)
+                .asImageBitmap()
+        }
     } catch (t: Throwable) {
         null
     }

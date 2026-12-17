@@ -115,12 +115,14 @@ jobs:
             sleep 26
             # One tap on the picture brings the controls up.
             adb shell input tap 540 900
-            sleep 2
+            # One second, not two: the controls hide themselves two seconds
+            # after a tap, and the frame has to catch them still up.
+            sleep 1
             adb exec-out screencap -p > screens/08-player2.png
             # One tap on the picture away from any control: the controls go and
             # the bare video with its faint line is what is left.
             adb shell input tap 120 700
-            sleep 2
+            sleep 3
             adb exec-out screencap -p > screens/09-player2-idle.png
             # Frame statistics: "smooth" is a measurement, not an opinion.
             adb shell dumpsys gfxinfo com.zovyra.beta reset > /dev/null 2>&1 || true
