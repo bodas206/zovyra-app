@@ -124,7 +124,9 @@ jobs:
             adb shell input swipe 540 650 540 1500 500
             sleep 2
             adb exec-out screencap -p > screens/14-tall-paused.png
-            adb shell input swipe 540 300 540 1500 500
+            # Out of the tall player: the drag has to start on the picture,
+            # which sits in the middle of a tall screen.
+            adb shell input swipe 540 900 540 1700 500
             sleep 1
             # Back on the page: show the controls and resume.
             adb shell input tap 540 320

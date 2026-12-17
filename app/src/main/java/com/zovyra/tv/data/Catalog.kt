@@ -45,6 +45,17 @@ object Catalog {
         }
     }
 
+
+    /**
+     * A source can hand back a playlist address that does not end in .m3u8, so
+     * the shape of the address decides how it is played rather than its tail.
+     */
+    private fun normalised(candidate: StreamCandidate): StreamCandidate {
+        val url = candidate.url
+        val looksHls = url.contains("/hls") || url.endsWith("master") || url.contains("master.m3u8")
+        return if (looksHls && !candidate.hls) candidate.copy(hls = true) else candidate
+    }
+
     /** What a search produced, and what each source said when it did not. */
     data class Outcome(
         val works: List<Work>,
@@ -107,7 +118,7 @@ object Catalog {
                 }
             }
         }.awaitAll()
-        val candidates = results.flatMap { it.first }
+        val candidates = results.flatMap { it.first }.map { normalised(it) }
         Streams(candidates
             .distinctBy { it.url }
             .sortedWith(
@@ -169,7 +180,7 @@ object Catalog {
             }
         }.awaitAll()
         Streams(
-            candidates = results.flatMap { it.first }.distinctBy { it.url }
+            candidates = results.flatMap { it.first }.map { normalised(it) }.distinctBy { it.url }
                 .sortedWith(
                     compareByDescending<StreamCandidate> { heightOf(it.quality) }
                         .thenBy { if (it.hls) 1 else 0 }
