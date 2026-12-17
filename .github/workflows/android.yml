@@ -119,6 +119,14 @@ jobs:
             adb shell input tap 540 320
             sleep 4
             adb exec-out screencap -p > screens/13-paused.png
+            # Still paused: pull the block down into the tall player, so the
+            # paused scrim can be seen there.
+            adb shell input swipe 540 650 540 1500 500
+            sleep 2
+            adb exec-out screencap -p > screens/14-tall-paused.png
+            adb shell input swipe 540 300 540 1500 500
+            sleep 1
+            # Back on the page: show the controls and resume.
             adb shell input tap 540 320
             sleep 1
             adb shell input tap 540 320

@@ -188,8 +188,13 @@ fun ContentPage(
                     .graphicsLayer {
                         translationY = dragY * 0.45f
                         val shrink = (kotlin.math.abs(dragY) / 1400f).coerceIn(0f, 0.35f)
-                        scaleX = 1f - shrink
-                        scaleY = 1f - shrink
+                        // Landscape fills the screen: a film wider than the
+                        // screen is scaled until it covers it, so there is no
+                        // band above or below it.
+                        val screenAspect = maxWidth.value / maxHeight.value.coerceAtLeast(1f)
+                        val cover = if (wide && aspect > screenAspect) aspect / screenAspect else 1f
+                        scaleX = (1f - shrink) * cover
+                        scaleY = (1f - shrink) * cover
                     }
                     .pointerInput(Unit) {
                         detectDragGestures(
