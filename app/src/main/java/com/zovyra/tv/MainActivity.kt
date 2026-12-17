@@ -19,6 +19,7 @@ class MainActivity : ComponentActivity() {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
         }
+        com.zovyra.tv.data.AppCtx.context = applicationContext
         setContent {
             // The whole app reads right to left, whatever the phone's locale is:
             // this is an Arabic app, not an Arabic translation.

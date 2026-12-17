@@ -368,6 +368,11 @@ jobs:
             adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e demo "love"
             sleep 45
             adb exec-out screencap -p > screens/legacy-results.png
+            adb shell am force-stop com.zovyra.beta
+            # Every source, asked directly on this phone: what it finds and
+            # what it can play, with the reason when it cannot.
+            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity --ez probe true
+            sleep 35
             adb logcat -d > screens/legacy-logcat.txt || true
             adb shell am force-stop com.zovyra.beta
             # A crash on this phone is the one result that makes the claim false.

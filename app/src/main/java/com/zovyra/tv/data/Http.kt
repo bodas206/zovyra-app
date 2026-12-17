@@ -2,6 +2,7 @@ package com.zovyra.tv.data
 
 import java.io.IOException
 import java.net.HttpURLConnection
+import javax.net.ssl.HttpsURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
@@ -46,7 +47,9 @@ object Http {
         origin: String? = null,
         timeoutMs: Int = 20_000
     ): String {
-        val connection = (URL(encodePath(url)).openConnection() as HttpURLConnection).apply {
+        val opened = URL(encodePath(url)).openConnection() as HttpURLConnection
+        if (opened is HttpsURLConnection) LegacyTls.apply(opened)
+        val connection = opened.apply {
             requestMethod = "GET"
             connectTimeout = timeoutMs
             readTimeout = timeoutMs
@@ -72,7 +75,9 @@ object Http {
 
     /** A whole small file - a poster, say - as bytes. */
     fun bytes(url: String, referer: String? = null, timeoutMs: Int = 20_000): ByteArray {
-        val connection = (URL(encodePath(url)).openConnection() as HttpURLConnection).apply {
+        val opened = URL(encodePath(url)).openConnection() as HttpURLConnection
+        if (opened is HttpsURLConnection) LegacyTls.apply(opened)
+        val connection = opened.apply {
             requestMethod = "GET"
             connectTimeout = timeoutMs
             readTimeout = timeoutMs
@@ -93,7 +98,9 @@ object Http {
 
     /** Reads the first bytes of a stream, which is all it takes to know it is video. */
     fun head(url: String, referer: String?, origin: String? = null, bytes: Int = 4096): ByteArray {
-        val connection = (URL(encodePath(url)).openConnection() as HttpURLConnection).apply {
+        val opened = URL(encodePath(url)).openConnection() as HttpURLConnection
+        if (opened is HttpsURLConnection) LegacyTls.apply(opened)
+        val connection = opened.apply {
             requestMethod = "GET"
             connectTimeout = 20_000
             readTimeout = 20_000
