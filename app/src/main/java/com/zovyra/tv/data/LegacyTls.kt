@@ -65,6 +65,12 @@ object LegacyTls {
                     phone.checkServerTrusted(chain, authType)
                 } catch (e: CertificateException) {
                     // The phone's own store said no; ours may still know it.
+                    if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) {
+                        android.util.Log.i(
+                            "ZovyraCI",
+                            "legacy tls: phone store rejected, using the shipped anchors"
+                        )
+                    }
                     mine.checkServerTrusted(chain, authType)
                 }
             }

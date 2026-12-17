@@ -481,29 +481,65 @@ fun ContentPage(
                     fontWeight = FontWeight.Black,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
                 )
-                androidx.compose.foundation.lazy.LazyRow(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp)
-                ) {
-                    items(episodes.size) { index ->
-                        val ep = episodes[index]
-                        val current = index == currentEpisode
-                        Box(
-                            Modifier
-                                .height(40.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (current) Zv.Purple else Zv.Surface)
-                                .clickable { if (!current) onSelectEpisode(ep) }
-                                .padding(horizontal = 16.dp),
-                            contentAlignment = Alignment.Center
+                // The episodes are laid out to fit: whole tiles only, the same
+                // inset on both ends as the rest of the page, and a tile that
+                // says there are more rather than a tile cut in half at the
+                // edge. Everything is reachable, including a series with
+                // hundreds of episodes.
+                var allEpisodes by remember(episodes.size) { mutableStateOf(false) }
+                val gap = 8.dp
+                val tile = 56.dp
+                val inset = 16.dp
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val fits = (((maxWidth - inset * 2 + gap) / (tile + gap)).toInt()).coerceAtLeast(2)
+                    val more = episodes.size > fits
+                    val shown = if (more) fits - 1 else episodes.size
+                    if (allEpisodes) {
+                        androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                            columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(fits),
+                            modifier = Modifier.fillMaxWidth().height(216.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = inset),
+                            horizontalArrangement = Arrangement.spacedBy(gap),
+                            verticalArrangement = Arrangement.spacedBy(gap)
                         ) {
-                            Text(
-                                ep.number.toString().padStart(2, '0'),
-                                color = if (current) Color.White else Zv.Text,
-                                fontSize = 13.sp,
-                                fontWeight = if (current) FontWeight.Black else FontWeight.Medium
-                            )
+                            items(episodes.size) { index ->
+                                EpisodeTile(
+                                    number = episodes[index].number,
+                                    current = index == currentEpisode,
+                                    onClick = { if (index != currentEpisode) onSelectEpisode(episodes[index]) }
+                                )
+                            }
+                        }
+                    } else {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = inset),
+                            horizontalArrangement = Arrangement.spacedBy(gap)
+                        ) {
+                            for (index in 0 until shown) {
+                                EpisodeTile(
+                                    number = episodes[index].number,
+                                    current = index == currentEpisode,
+                                    onClick = { if (index != currentEpisode) onSelectEpisode(episodes[index]) }
+                                )
+                            }
+                            if (more) {
+                                Box(
+                                    Modifier
+                                        .width(tile)
+                                        .height(40.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(Zv.Surface)
+                                        .clickable { allEpisodes = true },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        "\u00B7\u00B7\u00B7",
+                                        color = Zv.Text,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Black
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -843,5 +879,27 @@ private fun BellGlyph(on: Boolean, size: androidx.compose.ui.unit.Dp = 20.dp) {
             cap = androidx.compose.ui.graphics.StrokeCap.Round
         )
         drawCircle(tint, radius = w * 0.075f, center = androidx.compose.ui.geometry.Offset(w * 0.50f, h * 0.90f))
+    }
+}
+
+
+/** One episode, always the same size, so a row of them can be counted at a glance. */
+@Composable
+private fun EpisodeTile(number: Int, current: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .width(56.dp)
+            .height(40.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (current) Zv.Purple else Zv.Surface)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            number.toString().padStart(2, '0'),
+            color = if (current) Color.White else Zv.Text,
+            fontSize = 13.sp,
+            fontWeight = if (current) FontWeight.Black else FontWeight.Medium
+        )
     }
 }

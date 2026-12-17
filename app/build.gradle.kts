@@ -27,7 +27,11 @@ android {
         buildConfig = true
     }
 
+    // jsoup and Compose use Java 8 features Android 5 and 6 do not ship:
+    // without this, every page parse throws NoClassDefFoundError on exactly the
+    // phones this app now claims to support.
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -95,6 +99,7 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.3")
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.32.0")
