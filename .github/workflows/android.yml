@@ -165,7 +165,6 @@ jobs:
             adb shell input swipe 540 1600 540 700 400 || true
             sleep 3
             adb shell dumpsys gfxinfo com.zovyra.beta > screens/gfxinfo.txt || true
-            adb logcat -d > screens/logcat.txt || true
 
             # 4. Downloads and history, opened directly, with whatever the run
             # has actually produced on the device: open the picture, let the
@@ -197,6 +196,8 @@ jobs:
             sleep 5
             adb exec-out screencap -p > screens/05-after-back.png
             adb shell dumpsys activity activities | grep -E 'mResumedActivity' > screens/activity.txt || true
+            # The log is taken at the very end, so it covers the download too.
+            adb logcat -d > screens/logcat.txt || true
 
       - uses: actions/upload-artifact@v4
         if: always()

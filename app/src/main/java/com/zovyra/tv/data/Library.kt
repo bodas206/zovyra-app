@@ -178,6 +178,9 @@ object Library {
                 if (referer.isNotBlank()) setRequestProperty("Referer", referer)
             }
             val total = connection.contentLengthLong.coerceAtLeast(0)
+            if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) {
+                android.util.Log.i("ZovyraCI", "dl start code=" + connection.responseCode + " total=" + total + " url=" + url.take(80))
+            }
             val resolver = context.contentResolver
             val output: java.io.OutputStream
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
@@ -236,8 +239,14 @@ object Library {
             }
             row = row.copy(done = true)
             writeDownloads(context, listOf(row) + downloads(context).filterNot { it.workId == workId })
+            if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) {
+                android.util.Log.i("ZovyraCI", "dl done bytes=" + row.bytes + " path=" + row.path)
+            }
             row
         } catch (t: Throwable) {
+            if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) {
+                android.util.Log.i("ZovyraCI", "dl failed " + t.javaClass.simpleName + " " + (t.message ?: "").take(120))
+            }
             mediaUri?.let { uri -> runCatching { context.contentResolver.delete(uri, null, null) } }
             publicFile?.delete()
             writeDownloads(context, downloads(context).filterNot { it.workId == workId })
