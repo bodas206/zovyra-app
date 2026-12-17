@@ -578,7 +578,7 @@ fun PlayerScrub(
     buffered: Float = 0f
 ) {
     val thin = !showTimes
-    val height = if (thin) 2.dp else 3.dp
+    val height = if (thin) 3.dp else 4.dp
     // The bar belongs to the picture: full width, on its very bottom edge, and
     // always visible - the watched part in the accent, what is loaded ahead of
     // it lighter, and the rest of the line just enough to see.
@@ -601,7 +601,7 @@ fun PlayerScrub(
                 Modifier
                     .fillMaxWidth()
                     .height(height)
-                    .background(Color.White.copy(alpha = if (thin) 0.12f else 0.16f))
+                    .background(Color.White.copy(alpha = if (thin) 0.24f else 0.20f))
             ) {
                 Box(
                     Modifier
