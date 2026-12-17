@@ -95,6 +95,10 @@ fun ContentPage(
     currentEpisode: Int = -1,
     onSelectEpisode: (com.zovyra.tv.data.EpisodeRef) -> Unit = {},
     onShare: () -> Unit = {},
+    /** A series still running carries a bell; a finished one never does. */
+    bell: Boolean = false,
+    bellOn: Boolean = false,
+    onBell: () -> Unit = {},
     onSave: () -> Unit = {},
     saved: Boolean = false,
     onViewDownloads: () -> Unit = {},
@@ -449,6 +453,20 @@ fun ContentPage(
                         )
                     }
                 }
+                // The bell sits on the title line, at the far side from the
+                // name: it belongs to the series, not to the episode playing.
+                if (bell) {
+                    Box(
+                        Modifier
+                            .padding(start = 8.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable { onBell() }
+                            .padding(8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        BellGlyph(on = bellOn)
+                    }
+                }
             }
 
             if (episodes.isNotEmpty()) {
@@ -783,5 +801,44 @@ private fun GearGlyph(onClick: () -> Unit) {
                 cap = androidx.compose.ui.graphics.StrokeCap.Round
             )
         }
+    }
+}
+
+
+/**
+ * The bell, drawn rather than shipped as a glyph: filled when it is on,
+ * outlined when it is not, in the app's one accent.
+ */
+@Composable
+private fun BellGlyph(on: Boolean, size: androidx.compose.ui.unit.Dp = 20.dp) {
+    val tint = if (on) Zv.Purple else Zv.Text.copy(alpha = 0.9f)
+    androidx.compose.foundation.Canvas(Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val body = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * 0.18f, h * 0.70f)
+            cubicTo(w * 0.18f, h * 0.28f, w * 0.30f, h * 0.12f, w * 0.50f, h * 0.12f)
+            cubicTo(w * 0.70f, h * 0.12f, w * 0.82f, h * 0.28f, w * 0.82f, h * 0.70f)
+            close()
+        }
+        if (on) {
+            drawPath(body, tint, style = androidx.compose.ui.graphics.drawscope.Fill)
+        } else {
+            drawPath(
+                body, tint,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                    width = w * 0.085f,
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round
+                )
+            )
+        }
+        drawLine(
+            tint,
+            androidx.compose.ui.geometry.Offset(w * 0.10f, h * 0.73f),
+            androidx.compose.ui.geometry.Offset(w * 0.90f, h * 0.73f),
+            strokeWidth = w * 0.085f,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round
+        )
+        drawCircle(tint, radius = w * 0.075f, center = androidx.compose.ui.geometry.Offset(w * 0.50f, h * 0.90f))
     }
 }

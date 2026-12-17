@@ -89,6 +89,12 @@ fun WatchScreen(
     var videoAspect by remember { mutableStateOf(16f / 9f) }
     var backdrop by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var saved by remember { mutableStateOf(false) }
+    // The bell only exists on a series that is still gaining episodes, and it
+    // says whether this one is being followed.
+    val releasing = work.kind == Work.Kind.SERIES && com.zovyra.tv.data.Releasing.isReleasing(episodes)
+    var bellOn by remember(work.id) {
+        mutableStateOf(com.zovyra.tv.data.Bell.isOn(context, work.id))
+    }
     var enlargedTint by remember { mutableStateOf<androidx.compose.ui.graphics.Color?>(null) }
     var videoView by remember { mutableStateOf<android.view.TextureView?>(null) }
     val activity = context as? android.app.Activity
@@ -447,6 +453,31 @@ fun WatchScreen(
             currentEpisode = startEpisode,
             onSelectEpisode = onSelectEpisode,
             saved = saved,
+            bell = releasing && episodes.isNotEmpty(),
+            bellOn = bellOn,
+            onBell = {
+                // A notification the phone will not show is a bell that lies, so
+                // the permission is asked for at the moment the bell is used.
+                if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                    androidx.core.content.ContextCompat.checkSelfPermission(
+                        context, android.Manifest.permission.POST_NOTIFICATIONS
+                    ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) {
+                    activity?.let {
+                        androidx.core.app.ActivityCompat.requestPermissions(
+                            it, arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 41
+                        )
+                    }
+                }
+                if (bellOn) {
+                    com.zovyra.tv.data.Bell.unwatch(context, work.id)
+                    bellOn = false
+                } else {
+                    com.zovyra.tv.data.Bell.ensureChannel(context)
+                    com.zovyra.tv.data.Bell.watch(context, work, episodes)
+                    bellOn = true
+                }
+            },
             onSave = {
                 kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
                     val now = com.zovyra.tv.data.Library.toggleSaved(context, work.id)

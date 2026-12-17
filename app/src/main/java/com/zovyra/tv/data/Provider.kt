@@ -67,5 +67,12 @@ data class EpisodeRef(
     val number: Int,
     val title: String,
     val url: String,
-    val source: String
+    val source: String,
+    /**
+     * When the source says this episode went up, in epoch millis, or 0 when it
+     * does not say. This is the only thing that tells a series still running
+     * from one that finished years ago: nothing in either source's markup
+     * carries a "completed" flag.
+     */
+    val publishedAt: Long = 0L
 )

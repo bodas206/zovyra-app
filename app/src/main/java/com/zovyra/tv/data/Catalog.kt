@@ -20,6 +20,13 @@ object Catalog {
 
     private fun providerOf(id: String): Provider? = providers.firstOrNull { it.id == id }
 
+    /** One source's episodes for a series, for the check that runs in the background. */
+    suspend fun episodesOf(source: String, work: Work): List<EpisodeRef> =
+        withContext(Dispatchers.IO) {
+            val provider = providerOf(source) ?: return@withContext emptyList()
+            runCatching { provider.episodes(work) }.getOrNull().orEmpty()
+        }
+
     /**
      * CI only: ask every source for one title and for its streams, and say what
      * each one answered. A source that is listed but cannot play anything is

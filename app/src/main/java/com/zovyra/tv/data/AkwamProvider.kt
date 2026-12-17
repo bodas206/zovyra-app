@@ -61,11 +61,14 @@ class AkwamProvider : Provider {
                 val href = anchor.absUrl("href").ifBlank { anchor.attr("href") }
                 if (href.isBlank()) return@mapNotNull null
                 val text = anchor.text().trim()
+                // The date sits in the same block as the link, on its own line.
+                val block = anchor.parents().firstOrNull { it.selectFirst("p.entry-date") != null }
                 EpisodeRef(
                     number = episodeNumber(href, text),
                     title = text,
                     url = href,
-                    source = id
+                    source = id,
+                    publishedAt = Dates.parse(block?.selectFirst("p.entry-date")?.text().orEmpty())
                 )
             }
             .distinctBy { it.url }

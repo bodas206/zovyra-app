@@ -58,7 +58,7 @@ class DramaCafeProvider : Provider {
         val html = runCatching { Http.get(work.pageUrl, referer = "$base/") }.getOrNull()
             ?: return emptyList()
         val doc = Jsoup.parse(html, work.pageUrl)
-        return doc.select("a[href*=\"/watch/\"]").mapNotNull { anchor ->
+        val listed = doc.select("a[href*=\"/watch/\"]").mapNotNull { anchor ->
             val href = anchor.absUrl("href").ifBlank { anchor.attr("href") }
             if (href.isBlank()) return@mapNotNull null
             EpisodeRef(
@@ -67,7 +67,16 @@ class DramaCafeProvider : Provider {
                 url = href,
                 source = id
             )
-        }.filter { it.number > 0 }.distinctBy { it.number }.sortedBy { it.number }
+        }
+        // This source dates the episode, not the series: the only date on the
+        // page is the newest episode's, so it is read from that episode's page.
+        val newest = listed.filter { it.number > 0 }.maxByOrNull { it.number }
+            ?: return listed.filter { it.number > 0 }.distinctBy { it.number }.sortedBy { it.number }
+        val dated = if (newest.publishedAt > 0) newest else {
+            val page = runCatching { Http.get(newest.url, referer = "$base/") }.getOrNull()
+            newest.copy(publishedAt = Dates.parse(page.orEmpty()))
+        }
+        return listed.map { if (it.url == newest.url) dated else it }.filter { it.number > 0 }.distinctBy { it.number }.sortedBy { it.number }
     }
 
     override suspend fun streams(work: Work): List<StreamCandidate> {
