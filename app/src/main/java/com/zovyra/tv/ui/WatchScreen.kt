@@ -55,6 +55,45 @@ private fun clockOf(ms: Long): String {
     return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
 }
 
+
+/**
+ * One frame of the film, taken at [atMs], downscaled so drawing it back up is a
+ * blur that works on every Android version. Null when the host refuses.
+ */
+private fun grabFrame(candidate: StreamCandidate, atMs: Long): androidx.compose.ui.graphics.ImageBitmap? {
+    return try {
+        val headers = mutableMapOf<String, String>()
+        if (candidate.referer.isNotBlank()) headers["Referer"] = candidate.referer
+        val probe = (java.net.URL(candidate.url).openConnection() as java.net.HttpURLConnection).apply {
+            instanceFollowRedirects = true
+            connectTimeout = 15_000
+            readTimeout = 15_000
+            setRequestProperty("User-Agent", Http.UA)
+            if (candidate.referer.isNotBlank()) setRequestProperty("Referer", candidate.referer)
+        }
+        probe.connect()
+        val resolved = probe.url.toString()
+        probe.disconnect()
+        val retriever = android.media.MediaMetadataRetriever()
+        retriever.setDataSource(resolved, headers)
+        val frame = retriever.getFrameAtTime(
+            atMs.coerceAtLeast(0L) * 1000L,
+            android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC
+        )
+        retriever.release()
+        frame?.let {
+            android.graphics.Bitmap.createScaledBitmap(
+                it,
+                56,
+                (56f * it.height / it.width).toInt().coerceAtLeast(1),
+                true
+            ).asImageBitmap()
+        }
+    } catch (t: Throwable) {
+        null
+    }
+}
+
 @Composable
 fun WatchScreen(
     player: ExoPlayer,
@@ -200,6 +239,28 @@ fun WatchScreen(
                 android.util.Log.i("ZovyraCI", "poster=" + (if (image != null) "ok" else "none"))
             }
             image
+        }
+    }
+
+    // The ground of both enlarged players is one frame of the film itself,
+    // taken from the same file that is playing: the whole frame, shrunk small
+    // and stretched back over the page, so what he sees around the picture is
+    // the film's own colour and nothing else.
+    LaunchedEffect(expanded, streams) {
+        val candidate = streams.firstOrNull()
+        if (candidate == null) {
+            enlargedBackdrop = null
+            return@LaunchedEffect
+        }
+        val at = if (expanded) player.currentPosition.coerceAtLeast(0L) else 3_000L
+        enlargedBackdrop = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            grabFrame(candidate, at)
+        }
+        if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) {
+            android.util.Log.i(
+                "ZovyraCI",
+                "frameGrab=" + (if (enlargedBackdrop != null) "ok" else "none") + " at=" + at
+            )
         }
     }
 

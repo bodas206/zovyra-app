@@ -131,15 +131,24 @@ fun ContentPage(
                                 size.width.toInt().coerceAtLeast(1),
                                 size.height.toInt().coerceAtLeast(1)
                             ),
-                            filterQuality = androidx.compose.ui.graphics.FilterQuality.Low
+                            filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium
                         )
-                        drawRect(Color.Black.copy(alpha = 0.62f))
+                        // The film's colour, quieted. The two ends of the
+                        // screen go to black over a long run of stops, so the
+                        // colour bleeds in instead of starting at an edge.
+                        drawRect(Color.Black.copy(alpha = 0.34f))
                         drawRect(
                             Brush.verticalGradient(
-                                0f to Color.Black,
-                                0.34f to Color.Transparent,
-                                0.66f to Color.Transparent,
-                                1f to Color.Black
+                                0f to Color.Black.copy(alpha = 0.96f),
+                                0.10f to Color.Black.copy(alpha = 0.72f),
+                                0.20f to Color.Black.copy(alpha = 0.40f),
+                                0.30f to Color.Black.copy(alpha = 0.16f),
+                                0.42f to Color.Transparent,
+                                0.58f to Color.Transparent,
+                                0.70f to Color.Black.copy(alpha = 0.16f),
+                                0.80f to Color.Black.copy(alpha = 0.40f),
+                                0.90f to Color.Black.copy(alpha = 0.72f),
+                                1f to Color.Black.copy(alpha = 0.96f)
                             )
                         )
                     }
@@ -327,13 +336,17 @@ fun ContentPage(
                             size.width.toInt().coerceAtLeast(1),
                             size.height.toInt().coerceAtLeast(1)
                         ),
-                        filterQuality = androidx.compose.ui.graphics.FilterQuality.Low
+                        filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium
                     )
                     drawRect(
+                        // From the status bar down to the row of things to
+                        // watch: the film's colour, lightened at the top so it
+                        // reads behind the bar, then the page's own ground.
                         Brush.verticalGradient(
-                            0f to Color.Black.copy(alpha = 0.28f),
-                            0.16f to Color.Black.copy(alpha = 0.42f),
-                            0.44f to Zv.Night,
+                            0f to Color.Black.copy(alpha = 0.08f),
+                            0.20f to Color.Black.copy(alpha = 0.26f),
+                            0.34f to Color.Black.copy(alpha = 0.55f),
+                            0.46f to Zv.Night,
                             1f to Zv.Night
                         )
                     )
@@ -476,7 +489,7 @@ fun ContentPage(
                                         size.width.toInt().coerceAtLeast(1),
                                         size.height.toInt().coerceAtLeast(1)
                                     ),
-                                    filterQuality = androidx.compose.ui.graphics.FilterQuality.Low
+                                    filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium
                                 )
                                 drawRect(Color.Black.copy(alpha = 0.62f))
                             }
