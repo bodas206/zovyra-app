@@ -1,6 +1,7 @@
 package com.zovyra.tv.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,6 +44,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -92,6 +95,8 @@ fun ContentPage(
     saved: Boolean = false,
     onViewDownloads: () -> Unit = {},
     onExpand: () -> Unit = {},
+    onExpandWide: () -> Unit = onExpand,
+    wide: Boolean = false,
     video: @Composable () -> Unit,
     below: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
 ) {
@@ -100,6 +105,8 @@ fun ContentPage(
     // the three controls up, a second tap (or four quiet seconds) takes them
     // away again.
     var controls by remember { mutableStateOf(true) }
+    var dragY by remember { mutableStateOf(0f) }
+    var dragX by remember { mutableStateOf(0f) }
     LaunchedEffect(playing, controls) {
         if (playing && controls) {
             kotlinx.coroutines.delay(2_000)
@@ -147,6 +154,22 @@ fun ContentPage(
                     .align(Alignment.Center)
                     .fillMaxWidth()
                     .height(pictureH)
+                    .graphicsLayer {
+                        translationY = dragY * 0.45f
+                        val shrink = (kotlin.math.abs(dragY) / 1400f).coerceIn(0f, 0.35f)
+                        scaleX = 1f - shrink
+                        scaleY = 1f - shrink
+                    }
+                    .pointerInput(Unit) {
+                        detectDragGestures(
+                            onDragStart = { dragY = 0f },
+                            onDragEnd = {
+                                if (dragY > 120f) onExpand()
+                                dragY = 0f
+                            },
+                            onDragCancel = { dragY = 0f }
+                        ) { _, amount -> dragY += amount.y }
+                    }
                     .clickable(
                         indication = null,
                         interactionSource = remember {
@@ -157,7 +180,7 @@ fun ContentPage(
                 video()
 
                 val shown = controls
-                val tall = pageTall
+                val tall = !wide
                 if (shown) Row(
                     Modifier.fillMaxWidth().padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically

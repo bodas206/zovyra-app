@@ -83,6 +83,7 @@ fun WatchScreen(
     var buffering by remember { mutableStateOf(true) }
     var showSettings by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(startPinned) }
+    var wide by remember { mutableStateOf(false) }
     var bufferedMs by remember { mutableLongStateOf(0L) }
     var videoAspect by remember { mutableStateOf(16f / 9f) }
     var backdrop by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
@@ -320,6 +321,7 @@ fun WatchScreen(
             onDownload = { downloadWithPermission() },
             onSettings = { showSettings = true },
             pinned = expanded,
+            wide = wide,
             backdrop = backdrop,
             enlargedBackdrop = enlargedBackdrop,
             videoAspect = videoAspect,
@@ -350,8 +352,24 @@ fun WatchScreen(
                 context.startActivity(android.content.Intent.createChooser(send, "مشاركة"))
             },
             onViewDownloads = onViewDownloads,
-            onMinimize = onBack,
-            onExpand = { expanded = !expanded },
+            onMinimize = {
+                activity?.requestedOrientation =
+                    android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                expanded = false
+                onBack()
+            },
+            onExpand = {
+                wide = false
+                expanded = true
+                activity?.requestedOrientation =
+                    android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            },
+            onExpandWide = {
+                wide = true
+                expanded = true
+                activity?.requestedOrientation =
+                    android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            },
             video = {
                 if (streams.isEmpty()) {
                     androidx.compose.foundation.layout.Box(
