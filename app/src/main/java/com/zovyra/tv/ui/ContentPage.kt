@@ -339,7 +339,10 @@ fun ContentPage(
             }
         }
 
-        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+        // No page scroll: the picture has to feel the finger for the two drags,
+        // and a scroll container swallows the drag before the picture sees it.
+        // The grid under the header keeps its own scroll.
+        Column(Modifier.fillMaxSize()) {
             Spacer(Modifier.height(headerH))
             Row(
                 Modifier

@@ -112,13 +112,13 @@ jobs:
             # flag: pull up on the picture for the wide player, pull down to
             # come back, then pull down on the block under the picture for the
             # tall one.
-            adb shell input swipe 540 800 540 200 600
+            adb shell input swipe 540 420 540 120 500
             sleep 4
             adb exec-out screencap -p > screens/10-wide-by-drag.png
             adb shell input swipe 540 200 540 1500 600
             sleep 4
             adb exec-out screencap -p > screens/11-back-by-drag.png
-            adb shell input swipe 800 640 800 1500 600
+            adb shell input swipe 540 650 540 1500 500
             sleep 4
             adb exec-out screencap -p > screens/12-tall-by-drag.png
             adb shell input swipe 540 300 540 1500 600
