@@ -89,7 +89,7 @@ fun WatchScreen(
     var videoAspect by remember { mutableStateOf(16f / 9f) }
     var backdrop by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var saved by remember { mutableStateOf(false) }
-    var enlargedBackdrop by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    var enlargedTint by remember { mutableStateOf<androidx.compose.ui.graphics.Color?>(null) }
     var videoView by remember { mutableStateOf<android.view.TextureView?>(null) }
     val activity = context as? android.app.Activity
     var speed by remember { mutableStateOf(1f) }
@@ -209,7 +209,7 @@ fun WatchScreen(
     // surface that is already showing it: no second download, no guessing at a
     // timestamp, and the colour at the picture's edge is the picture's own edge
     // because it is the same pixels.
-    suspend fun readWash(): androidx.compose.ui.graphics.ImageBitmap? {
+    suspend fun readWash(): androidx.compose.ui.graphics.Color? {
         val surface = videoView ?: return null
         val frame = try {
             surface.getBitmap(48, 27)
@@ -218,23 +218,39 @@ fun WatchScreen(
         }
         if (frame == null || frame.width <= 0) return null
         var sum = 0.0
+        var red = 0.0
+        var green = 0.0
+        var blue = 0.0
         val pixels = IntArray(frame.width * frame.height)
         frame.getPixels(pixels, 0, frame.width, 0, 0, frame.width, frame.height)
         for (pixel in pixels) {
-            sum += (pixel shr 16 and 0xFF) * 0.299 +
-                (pixel shr 8 and 0xFF) * 0.587 +
-                (pixel and 0xFF) * 0.114
+            val r = (pixel shr 16 and 0xFF).toDouble()
+            val g = (pixel shr 8 and 0xFF).toDouble()
+            val b = (pixel and 0xFF).toDouble()
+            red += r
+            green += g
+            blue += b
+            sum += r * 0.299 + g * 0.587 + b * 0.114
         }
-        val lum = sum / pixels.size
+        val count = pixels.size.coerceAtLeast(1)
+        val lum = sum / count
         // A black frame means the decoder has not drawn yet: keep what the
         // page already has instead of blanking it.
         if (lum < 4.0) return null
-        val narrow = android.graphics.Bitmap.createScaledBitmap(frame, 9, frame.height, true)
-        val wash = android.graphics.Bitmap.createScaledBitmap(narrow, 48, frame.height, true)
+        val colour = androidx.compose.ui.graphics.Color(
+            (red / count / 255.0).toFloat(),
+            (green / count / 255.0).toFloat(),
+            (blue / count / 255.0).toFloat()
+        )
         if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) {
-            android.util.Log.i("ZovyraCI", "wash=ok lum=" + lum.toInt() + " expanded=" + expanded)
+            android.util.Log.i(
+                "ZovyraCI",
+                "wash=ok lum=" + lum.toInt() + " r=" + (red / count).toInt() +
+                    " g=" + (green / count).toInt() + " b=" + (blue / count).toInt() +
+                    " expanded=" + expanded
+            )
         }
-        return wash.asImageBitmap()
+        return colour
     }
 
     LaunchedEffect(player, expanded) {
@@ -246,7 +262,7 @@ fun WatchScreen(
             while (tries < 10) {
                 val wash = readWash()
                 if (wash != null) {
-                    enlargedBackdrop = wash
+                    enlargedTint = wash
                     break
                 }
                 tries += 1
@@ -257,7 +273,7 @@ fun WatchScreen(
             while (true) {
                 kotlinx.coroutines.delay(4_000L)
                 val wash = readWash() ?: continue
-                enlargedBackdrop = wash
+                enlargedTint = wash
             }
         }
     }
@@ -400,7 +416,7 @@ fun WatchScreen(
             pinned = expanded,
             wide = wide,
             backdrop = backdrop,
-            enlargedBackdrop = enlargedBackdrop,
+            enlargedTint = enlargedTint,
             videoAspect = videoAspect,
             meta = listOf(
                 work.year,

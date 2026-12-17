@@ -88,7 +88,7 @@ fun ContentPage(
     buffered: Float = 0f,
     pinned: Boolean = false,
     backdrop: ImageBitmap? = null,
-    enlargedBackdrop: ImageBitmap? = null,
+    enlargedTint: Color? = null,
     videoAspect: Float = 16f / 9f,
     meta: String = "",
     episodes: List<com.zovyra.tv.data.EpisodeRef> = emptyList(),
@@ -153,24 +153,13 @@ fun ContentPage(
                     .fillMaxSize()
                     .onGloballyPositioned { groundCoords = it }
                     .drawBehind {
-                        val frame = enlargedBackdrop
-                        if (frame != null && pictureTop >= 0f) {
-                            drawFilmGround(frame, pictureTop, pictureHeight)
-                            drawRect(Color.Black.copy(alpha = 0.30f))
-                            drawRect(
-                                Brush.verticalGradient(
-                                    0f to Color.Black.copy(alpha = 0.94f),
-                                    0.10f to Color.Black.copy(alpha = 0.70f),
-                                    0.20f to Color.Black.copy(alpha = 0.38f),
-                                    0.30f to Color.Black.copy(alpha = 0.14f),
-                                    0.42f to Color.Transparent,
-                                    0.58f to Color.Transparent,
-                                    0.70f to Color.Black.copy(alpha = 0.14f),
-                                    0.80f to Color.Black.copy(alpha = 0.38f),
-                                    0.90f to Color.Black.copy(alpha = 0.70f),
-                                    1f to Color.Black.copy(alpha = 0.94f)
-                                )
-                            )
+                        // One flat tint of the film's own average colour, and
+                        // black leading: an even hint, the same at the top of
+                        // the screen as at the bottom. A smear of the frame
+                        // read as a fault, not as depth.
+                        val tint = enlargedTint
+                        if (tint != null) {
+                            drawRect(tint.copy(alpha = 0.13f))
                         }
                     }
             )
@@ -346,9 +335,9 @@ fun ContentPage(
                 .fillMaxSize()
                 .onGloballyPositioned { groundCoords = it }
                 .drawBehind {
-                    val frame = enlargedBackdrop
-                    if (frame != null && pictureTop >= 0f) {
-                        drawFilmGround(frame, pictureTop, pictureHeight)
+                    val tint = enlargedTint
+                    if (tint != null && pictureTop >= 0f) {
+                        drawRect(tint.copy(alpha = 0.13f))
                         drawRect(
                             Brush.verticalGradient(
                                 0f to Color.Black.copy(alpha = 0.06f),
@@ -434,16 +423,32 @@ fun ContentPage(
                             modifier = Modifier.padding(top = 4.dp)
                         )
                     }
+                    // The page's one action, under the title at the reading
+                    // edge and named, so it reads as a button rather than a
+                    // mark stranded at the far side of the row.
+                    Row(
+                        Modifier
+                            .padding(top = 10.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color.White.copy(alpha = 0.07f))
+                            .clickable { onDownload() }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "\u2935",
+                            color = Zv.Text.copy(alpha = 0.92f),
+                            fontSize = 16.sp
+                        )
+                        Spacer(Modifier.size(8.dp))
+                        Text(
+                            "\u062A\u062D\u0645\u064A\u0644",
+                            color = Zv.Text.copy(alpha = 0.92f),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                 }
-                Spacer(Modifier.size(10.dp))
-                Text(
-                    "\u2935",
-                    color = Zv.Text.copy(alpha = 0.9f),
-                    fontSize = 21.sp,
-                    modifier = Modifier
-                        .clickable { onDownload() }
-                        .padding(8.dp)
-                )
             }
 
             if (episodes.isNotEmpty()) {
@@ -726,39 +731,6 @@ private fun Pill(label: String, onClick: () -> Unit = {}) {
     ) {
         Text(label, color = Zv.Text, fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
-}
-
-/**
- * The film's own frame, laid down behind the picture and clamped at its edges:
- * the bitmap is scaled onto the picture's exact rectangle, so the colour above
- * and below the picture continues the picture's own top and bottom rows. No
- * seam, no slab, nothing drawn over the video.
- */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFilmGround(
-    frame: ImageBitmap,
-    rectTop: Float,
-    rectHeight: Float
-) {
-    val source = frame.asAndroidBitmap()
-    if (source.width <= 0 || source.height <= 0 || rectHeight <= 0f) return
-    val shader = android.graphics.BitmapShader(
-        source,
-        android.graphics.Shader.TileMode.CLAMP,
-        android.graphics.Shader.TileMode.CLAMP
-    )
-    val matrix = android.graphics.Matrix()
-    matrix.setScale(size.width / source.width, rectHeight / source.height)
-    matrix.postTranslate(0f, rectTop)
-    shader.setLocalMatrix(matrix)
-    // Black leads. The frame is only a hint of colour in the dark: at this
-    // weight a white frame gives a near-black page with a suggestion of white,
-    // never a white page.
-    val paint = android.graphics.Paint().apply {
-        this.shader = shader
-        isFilterBitmap = true
-        alpha = 76
-    }
-    drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, paint)
 }
 
 /** One action of the tall player, on the colour under the picture. */
