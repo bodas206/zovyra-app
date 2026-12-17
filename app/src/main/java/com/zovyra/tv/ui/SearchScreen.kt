@@ -170,15 +170,19 @@ fun SearchScreen(
                     Text("مش موجود", color = Zv.Muted, fontSize = 15.sp)
                 }
             } else {
+                // The count belongs in the page's own flow, above the cards and
+                // clear of them: laid over the grid it landed on the corner of
+                // the second card.
+                Column(Modifier.fillMaxSize()) {
                 Text(
                     results.size.toString() + " نتائج",
                     color = Zv.Muted,
                     fontSize = 12.sp,
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 10.dp)
+                    modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 10.dp)
                 )
                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                     columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2),
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(
                         start = 16.dp, end = 16.dp, top = 0.dp, bottom = 28.dp
                     ),
@@ -189,6 +193,7 @@ fun SearchScreen(
                         val work = results[index]
                         WorkCard(work, onOpen, downloads[work.id], onDownload)
                     }
+                }
                 }
             }
             }
