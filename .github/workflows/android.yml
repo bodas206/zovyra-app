@@ -133,7 +133,9 @@ jobs:
             # player's controls up and the frame catches them.
             sleep 3
             adb shell input tap 960 540
-            sleep 1
+            # Half a second: the controls hide two seconds after the tap and a
+            # screencap takes about one, so one second was already too late.
+            sleep 0.5
             adb exec-out screencap -p > screens/10-wide-by-drag.png
             adb shell input swipe 540 200 540 1500 600
             sleep 2

@@ -719,7 +719,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFilmGround(
     val paint = android.graphics.Paint().apply {
         this.shader = shader
         isFilterBitmap = true
-        alpha = 58
+        alpha = 76
     }
     drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, paint)
 }
