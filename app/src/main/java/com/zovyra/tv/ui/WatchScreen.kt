@@ -254,7 +254,9 @@ fun WatchScreen(
                 context = context,
                 workId = "sample",
                 title = "ZOVYRA sample",
-                poster = "",
+                // The row carries the film's own artwork, exactly as a real
+                // download does: the tile is only for a work with no poster.
+                poster = work.poster,
                 url = testDownloadUrl,
                 referer = ""
             ) { }

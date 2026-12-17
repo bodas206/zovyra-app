@@ -177,7 +177,7 @@ fun ContentPage(
             // Landscape leaves a strip above and below for the controls, so
             // nothing has to be drawn on the film.
             val pictureH = (maxWidth / aspect)
-                .coerceAtMost(maxHeight * if (wide) 0.66f else 0.86f)
+                .coerceAtMost(if (wide) maxHeight else maxHeight * 0.86f)
             val pictureW = pictureH * aspect
             Box(
                 Modifier
@@ -211,16 +211,15 @@ fun ContentPage(
                     ) { controls = !controls }
             ) {
                 video()
-                // The bar lives on the picture's own bottom edge, nothing else
-                // is drawn on the film.
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-                    PlayerScrub(
-                        progress = progress,
-                        elapsed = elapsed,
-                        total = total,
-                        paused = !playing,
-                        showTimes = controls,
-                        buffered = buffered
+                // Paused or with the controls up, the picture is dimmed the way
+                // YouTube does it, so the controls read against any film.
+                if (controls) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(
+                                Color.Black.copy(alpha = if (playing) 0.28f else 0.52f)
+                            )
                     )
                 }
             }
@@ -297,13 +296,29 @@ fun ContentPage(
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 18.dp),
+                            .padding(bottom = 34.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         TallAction("\u2197") { onShare() }
                     }
                 }
+            }
+            // The seek bar belongs to the screen, not to the picture: full
+            // width on the very bottom edge, with its one small time string.
+            Column(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+            ) {
+                PlayerScrub(
+                    progress = progress,
+                    elapsed = elapsed,
+                    total = total,
+                    paused = !playing,
+                    showTimes = controls,
+                    buffered = buffered
+                )
             }
         }
         return
