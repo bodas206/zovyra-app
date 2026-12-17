@@ -204,6 +204,14 @@ jobs:
             adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e screen downloads
             sleep 6
             adb exec-out screencap -p > screens/06-downloads.png
+            # A saved row opens the film it holds, from the file on the phone:
+            # tap the first row and photograph what comes up.
+            adb shell input tap 540 343
+            sleep 5
+            adb exec-out screencap -p > screens/16-offline-play.png
+            adb shell am force-stop com.zovyra.beta
+            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e screen downloads
+            sleep 6
             # Proof that the file is in the phone's own Downloads, not inside
             # the app: list the public folder and ask MediaStore about it.
             adb shell ls -l /sdcard/Download > screens/downloads-dir.txt || true
