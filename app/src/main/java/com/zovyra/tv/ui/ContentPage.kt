@@ -119,6 +119,13 @@ fun ContentPage(
     var controls by remember { mutableStateOf(true) }
     var dragY by remember { mutableStateOf(0f) }
     var dragX by remember { mutableStateOf(0f) }
+    // Coming up into an enlarged player shows its controls for the usual two
+    // seconds, then they go: the picture should never open bare with no sign of
+    // how to leave it.
+    LaunchedEffect(pinned) {
+        if (pinned) controls = true
+    }
+
     LaunchedEffect(playing, controls) {
         if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) {
             android.util.Log.i("ZovyraCI", "controls=" + controls + " playing=" + playing)

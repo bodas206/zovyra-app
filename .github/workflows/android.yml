@@ -131,11 +131,9 @@ jobs:
             adb shell input swipe 540 420 540 120 500
             # Let the turn finish, then one tap on the picture brings the wide
             # player's controls up and the frame catches them.
-            sleep 3
-            adb shell input tap 960 540
-            # Half a second: the controls hide two seconds after the tap and a
-            # screencap takes about one, so one second was already too late.
-            sleep 0.5
+            # Entering the player shows its controls for two seconds, so the
+            # frame is taken while they are still up, without a tap.
+            sleep 1.5
             adb exec-out screencap -p > screens/10-wide-by-drag.png
             adb shell input swipe 540 200 540 1500 600
             sleep 2
