@@ -16,7 +16,7 @@ android {
         // The old Zovera is com.zovyra.app, so this one must differ or it
         // would install over it. Beta id, so both sit on the phone at once.
         applicationId = "com.zovyra.beta"
-        minSdk = 24
+        minSdk = 21
         targetSdk = 34
         versionCode = 8
         versionName = "1.7"

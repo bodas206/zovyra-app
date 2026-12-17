@@ -90,12 +90,19 @@ object Bell {
         ).apply()
     }
 
+    /**
+     * The notification manager, asked for the way Android 5 understands. The
+     * typed lookup is Android 6 and later, and this app runs on 5 too.
+     */
+    private fun managerOf(context: Context): NotificationManager? =
+        context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val manager = managerOf(context) ?: return
         if (manager.getNotificationChannel(CHANNEL) != null) return
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, "حلقات جديدة", NotificationManager.IMPORTANCE_DEFAULT).apply {
@@ -107,7 +114,7 @@ object Bell {
     /** One episode, said once. */
     fun announce(context: Context, title: String, number: Int) {
         ensureChannel(context)
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val manager = managerOf(context) ?: return
         val open = PendingIntent.getActivity(
             context,
             0,
@@ -168,14 +175,15 @@ object Bell {
 
     /** How many notifications this app has standing right now. */
     fun activeCount(context: Context): Int {
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return -1
+        val manager = managerOf(context) ?: return -1
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
             manager.activeNotifications.size else -1
     }
 
     /** The periodic look, so an episode lands without the app being open. */
     fun schedule(context: Context) {
-        val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
+        val scheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as? JobScheduler
+            ?: return
         if (watched(context).isEmpty()) {
             scheduler.cancel(EpisodeJobService.JOB_ID)
             return
