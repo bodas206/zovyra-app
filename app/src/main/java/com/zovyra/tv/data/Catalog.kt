@@ -20,6 +20,32 @@ object Catalog {
 
     private fun providerOf(id: String): Provider? = providers.firstOrNull { it.id == id }
 
+    /**
+     * CI only: ask every source for one title and for its streams, and say what
+     * each one answered. A source that is listed but cannot play anything is
+     * exactly what "only working sources" forbids, so it has to be measured
+     * rather than assumed.
+     */
+    suspend fun probe(): List<String> = withContext(Dispatchers.IO) {
+        providers.map { provider ->
+            try {
+                val rows = provider.search("love").take(2)
+                val first = rows.firstOrNull()
+                val streams = if (first == null) emptyList() else {
+                    provider.streams(provider.detail(first))
+                }
+                val head = streams.firstOrNull()
+                provider.id +
+                    " rows=" + rows.size +
+                    " streams=" + streams.size +
+                    (head?.let { " url=" + it.url.take(60) + " q=" + it.quality } ?: "")
+            } catch (t: Throwable) {
+                provider.id + " failed " + t::class.java.simpleName + ": " +
+                    (t.message ?: "").take(90)
+            }
+        }
+    }
+
     /** What a search produced, and what each source said when it did not. */
     data class Outcome(
         val works: List<Work>,

@@ -188,6 +188,10 @@ jobs:
             # the app: list the public folder and ask MediaStore about it.
             adb shell ls -l /sdcard/Download > screens/downloads-dir.txt || true
             adb shell content query --uri content://media/external/downloads --projection _display_name:_size > screens/downloads-media.txt || true
+            # Every source, asked directly: what it finds and what it can play.
+            adb shell am force-stop com.zovyra.beta
+            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity --ez probe true
+            sleep 30
             adb shell am force-stop com.zovyra.beta
             adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e screen history
             sleep 8

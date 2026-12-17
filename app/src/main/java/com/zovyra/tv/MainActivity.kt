@@ -46,6 +46,16 @@ class MainActivity : ComponentActivity() {
                         intent?.getBooleanExtra("autoopen", false) ?: false else false
                     val demoScreen = if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS)
                         intent?.getStringExtra("screen") else null
+                    // CI-only: ask each source what it can actually do today.
+                    if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS &&
+                        intent?.getBooleanExtra("probe", false) == true
+                    ) {
+                        androidx.compose.runtime.LaunchedEffect(Unit) {
+                            com.zovyra.tv.data.Catalog.probe().forEach { line ->
+                                android.util.Log.i("ZovyraCI", "probe " + line)
+                            }
+                        }
+                    }
                     val autoDownload = if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS)
                         intent?.getBooleanExtra("autodownload", false) ?: false else false
                     App(
