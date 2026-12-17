@@ -217,37 +217,53 @@ fun WatchScreen(
             null
         }
         if (frame == null || frame.width <= 0) return null
-        var sum = 0.0
-        var red = 0.0
-        var green = 0.0
-        var blue = 0.0
-        val pixels = IntArray(frame.width * frame.height)
+        val count = frame.width * frame.height
+        val pixels = IntArray(count)
         frame.getPixels(pixels, 0, frame.width, 0, 0, frame.width, frame.height)
-        for (pixel in pixels) {
+        val lums = DoubleArray(count)
+        var sum = 0.0
+        for (i in 0 until count) {
+            val pixel = pixels[i]
             val r = (pixel shr 16 and 0xFF).toDouble()
             val g = (pixel shr 8 and 0xFF).toDouble()
             val b = (pixel and 0xFF).toDouble()
-            red += r
-            green += g
-            blue += b
-            sum += r * 0.299 + g * 0.587 + b * 0.114
+            val lum = r * 0.299 + g * 0.587 + b * 0.114
+            lums[i] = lum
+            sum += lum
         }
-        val count = pixels.size.coerceAtLeast(1)
-        val lum = sum / count
+        val mean = sum / count
         // A black frame means the decoder has not drawn yet: keep what the
         // page already has instead of blanking it.
-        if (lum < 4.0) return null
+        if (mean < 4.0) return null
+        // His rule: the colour comes off the dark end of the frame, never the
+        // bright end. A white title card would otherwise wash the whole page.
+        val sorted = lums.copyOf()
+        sorted.sort()
+        val cut = sorted[(count * 0.2).toInt().coerceIn(0, count - 1)]
+        var red = 0.0
+        var green = 0.0
+        var blue = 0.0
+        var taken = 0
+        for (i in 0 until count) {
+            if (lums[i] > cut) continue
+            val pixel = pixels[i]
+            red += (pixel shr 16 and 0xFF)
+            green += (pixel shr 8 and 0xFF)
+            blue += (pixel and 0xFF)
+            taken++
+        }
+        if (taken == 0) return null
         val colour = androidx.compose.ui.graphics.Color(
-            (red / count / 255.0).toFloat(),
-            (green / count / 255.0).toFloat(),
-            (blue / count / 255.0).toFloat()
+            (red / taken / 255.0).toFloat(),
+            (green / taken / 255.0).toFloat(),
+            (blue / taken / 255.0).toFloat()
         )
         if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) {
             android.util.Log.i(
                 "ZovyraCI",
-                "wash=ok lum=" + lum.toInt() + " r=" + (red / count).toInt() +
-                    " g=" + (green / count).toInt() + " b=" + (blue / count).toInt() +
-                    " expanded=" + expanded
+                "wash=ok mean=" + mean.toInt() + " dark=" + cut.toInt() +
+                    " r=" + (red / taken).toInt() + " g=" + (green / taken).toInt() +
+                    " b=" + (blue / taken).toInt() + " expanded=" + expanded
             )
         }
         return colour
