@@ -32,7 +32,12 @@ data class Downloaded(
     val path: String,
     val bytes: Long,
     val totalBytes: Long,
-    val done: Boolean
+    val done: Boolean,
+    /** It stopped without finishing: the row stays, marked, and a tap tries again. */
+    val failed: Boolean = false,
+    /** Where it came from, kept only so a failed row can be tried again. */
+    val url: String = "",
+    val referer: String = ""
 ) {
     val progress: Float get() = if (totalBytes <= 0) 0f else (bytes.toFloat() / totalBytes).coerceIn(0f, 1f)
 }
@@ -120,7 +125,10 @@ object Library {
                     path = o.getString("path"),
                     bytes = o.optLong("bytes"),
                     totalBytes = o.optLong("totalBytes"),
-                    done = o.optBoolean("done")
+                    done = o.optBoolean("done"),
+                    failed = o.optBoolean("failed"),
+                    url = o.optString("url"),
+                    referer = o.optString("referer")
                 )
             }
         }.getOrDefault(emptyList())
@@ -138,6 +146,9 @@ object Library {
                     .put("bytes", d.bytes)
                     .put("totalBytes", d.totalBytes)
                     .put("done", d.done)
+                    .put("failed", d.failed)
+                    .put("url", d.url)
+                    .put("referer", d.referer)
             )
         }
         downloadsFile(context).writeText(array.toString())
@@ -166,7 +177,7 @@ object Library {
     ): Downloaded? = withContext(Dispatchers.IO) {
         val safeName = title.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().ifBlank { "zovyra" }
         val fileName = safeName + "-" + workId.hashCode().toString().takeLast(6) + ".mp4"
-        var row = Downloaded(workId, title, poster, "", 0, 0, false)
+        var row = Downloaded(workId, title, poster, "", 0, 0, false, false, url, referer)
         var mediaUri: android.net.Uri? = null
         var publicFile: java.io.File? = null
         try {
@@ -249,7 +260,11 @@ object Library {
             }
             mediaUri?.let { uri -> runCatching { context.contentResolver.delete(uri, null, null) } }
             publicFile?.delete()
-            writeDownloads(context, downloads(context).filterNot { it.workId == workId })
+            // The row stays, marked, with where it came from: a download that
+            // vanishes on failure reads as the app losing his film. A tap on it
+            // tries again.
+            row = row.copy(path = "", bytes = 0, done = false, failed = true)
+            writeDownloads(context, listOf(row) + downloads(context).filterNot { it.workId == workId })
             null
         }
     }

@@ -260,9 +260,13 @@ fun App(
                 rows = list.map { d ->
                     LibraryRow(
                         title = d.title,
-                        detail = if (d.done) "محفوظ · " + megabytes(d.bytes) else "بينزل · " + (d.progress * 100).toInt() + "%",
+                        detail = when {
+                            d.done -> "محفوظ · " + megabytes(d.bytes)
+                            d.failed -> "ما نزلش"
+                            else -> "بينزل · " + (d.progress * 100).toInt() + "%"
+                        },
                         poster = Posters.load(d.poster),
-                        progress = if (d.done) 0f else d.progress
+                        progress = if (d.done || d.failed) 0f else d.progress
                     )
                 }
             }
@@ -275,6 +279,40 @@ fun App(
                 // and no resolving: the film he already has, opened where it is.
                 onOpen = { index ->
                     val row = saved.getOrNull(index)
+                    // A failed row tries again from where it came from.
+                    if (row != null && row.failed && row.url.isNotBlank()) {
+                        scope.launch {
+                            Library.download(
+                                context = context,
+                                workId = row.workId,
+                                title = row.title,
+                                poster = row.poster,
+                                url = row.url,
+                                referer = row.referer
+                            ) { progress ->
+                                rows = rows.mapIndexed { at, shown ->
+                                    if (at == index) shown.copy(
+                                        detail = "بينزل · " + (progress.progress * 100).toInt() + "%",
+                                        progress = progress.progress
+                                    ) else shown
+                                }
+                            }
+                            val fresh = Library.downloads(context)
+                            saved = fresh
+                            rows = fresh.map { d ->
+                                LibraryRow(
+                                    title = d.title,
+                                    detail = when {
+                                        d.done -> "محفوظ · " + megabytes(d.bytes)
+                                        d.failed -> "ما نزلش"
+                                        else -> "بينزل · " + (d.progress * 100).toInt() + "%"
+                                    },
+                                    poster = Posters.load(d.poster),
+                                    progress = if (d.done || d.failed) 0f else d.progress
+                                )
+                            }
+                        }
+                    }
                     if (row != null && row.done && row.path.isNotBlank()) {
                         watchBack = Screen.Downloads
                         screen = Screen.Watch(
