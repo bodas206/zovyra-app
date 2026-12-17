@@ -57,10 +57,16 @@ private fun clockOf(ms: Long): String {
 
 
 /**
- * One frame of the film, taken at [atMs], downscaled so drawing it back up is a
- * blur that works on every Android version. Null when the host refuses.
+ * One frame of the film, shrunk small so drawing it back up is a blur. A film
+ * often opens on black, so a few places in the file are tried and the brightest
+ * frame wins: the colour behind the picture has to be the film's own, not the
+ * inside of a lens cap.
  */
-private fun grabFrame(candidate: StreamCandidate, atMs: Long): androidx.compose.ui.graphics.ImageBitmap? {
+private fun grabFrame(
+    candidate: StreamCandidate,
+    atMs: Long,
+    durationMs: Long
+): androidx.compose.ui.graphics.ImageBitmap? {
     return try {
         val headers = mutableMapOf<String, String>()
         if (candidate.referer.isNotBlank()) headers["Referer"] = candidate.referer
@@ -76,19 +82,53 @@ private fun grabFrame(candidate: StreamCandidate, atMs: Long): androidx.compose.
         probe.disconnect()
         val retriever = android.media.MediaMetadataRetriever()
         retriever.setDataSource(resolved, headers)
-        val frame = retriever.getFrameAtTime(
-            atMs.coerceAtLeast(0L) * 1000L,
-            android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC
-        )
-        retriever.release()
-        frame?.let {
-            android.graphics.Bitmap.createScaledBitmap(
-                it,
-                56,
-                (56f * it.height / it.width).toInt().coerceAtLeast(1),
-                true
-            ).asImageBitmap()
+        val times = ArrayList<Long>()
+        times.add(atMs.coerceAtLeast(0L))
+        if (durationMs > 60_000L) {
+            times.add((durationMs * 0.35).toLong())
+            times.add((durationMs * 0.65).toLong())
+        } else {
+            times.add(atMs.coerceAtLeast(0L) + 45_000L)
+            times.add(atMs.coerceAtLeast(0L) + 180_000L)
         }
+        var best: android.graphics.Bitmap? = null
+        var bestLum = -1.0
+        for (at in times) {
+            val frame = try {
+                retriever.getFrameAtTime(
+                    at * 1000L,
+                    android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC
+                )
+            } catch (t: Throwable) {
+                null
+            }
+            if (frame == null || frame.width <= 0) continue
+            val small = android.graphics.Bitmap.createScaledBitmap(
+                frame,
+                56,
+                (56f * frame.height / frame.width).toInt().coerceAtLeast(1),
+                true
+            )
+            val pixels = IntArray(small.width * small.height)
+            small.getPixels(pixels, 0, small.width, 0, 0, small.width, small.height)
+            var sum = 0.0
+            for (pixel in pixels) {
+                sum += (pixel shr 16 and 0xFF) * 0.299 +
+                    (pixel shr 8 and 0xFF) * 0.587 +
+                    (pixel and 0xFF) * 0.114
+            }
+            val lum = sum / pixels.size
+            if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) {
+                android.util.Log.i("ZovyraCI", "frameTry at=" + at + " lum=" + lum.toInt())
+            }
+            if (lum > bestLum) {
+                bestLum = lum
+                best = small
+            }
+            if (lum > 42.0) break
+        }
+        retriever.release()
+        best?.asImageBitmap()
     } catch (t: Throwable) {
         null
     }
@@ -252,9 +292,10 @@ fun WatchScreen(
             enlargedBackdrop = null
             return@LaunchedEffect
         }
-        val at = if (expanded) player.currentPosition.coerceAtLeast(0L) else 3_000L
+        val at = if (expanded) player.currentPosition.coerceAtLeast(3_000L) else 3_000L
+        val total = player.duration.coerceAtLeast(0L)
         enlargedBackdrop = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            grabFrame(candidate, at)
+            grabFrame(candidate, at, total)
         }
         if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) {
             android.util.Log.i(

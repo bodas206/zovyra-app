@@ -35,10 +35,12 @@ import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Image
 import androidx.compose.ui.geometry.Offset
@@ -101,6 +103,15 @@ fun ContentPage(
     below: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
 ) {
     val scroll = rememberScrollState()
+    // Where the picture actually sits, so the ground behind it lines up with it
+    // exactly instead of guessing from the layout.
+    var groundCoords by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+    var pictureTop by remember { mutableStateOf(-1f) }
+    var pictureHeight by remember { mutableStateOf(0f) }
+    val picturePlacement = Modifier.onGloballyPositioned { placed ->
+        pictureHeight = placed.size.height.toFloat()
+        pictureTop = groundCoords?.let { ground -> ground.localPositionOf(placed, Offset.Zero).y } ?: -1f
+    }
     // Player 2 idle state: bare video with a faint progress line. A tap brings
     // the three controls up, a second tap (or four quiet seconds) takes them
     // away again.
@@ -122,38 +133,35 @@ fun ContentPage(
             Modifier
                 .fillMaxSize()
                 .background(Color.Black)
-                .drawBehind {
-                    val frame = enlargedBackdrop
-                    if (frame != null) {
-                        drawImage(
-                            image = frame,
-                            dstSize = androidx.compose.ui.unit.IntSize(
-                                size.width.toInt().coerceAtLeast(1),
-                                size.height.toInt().coerceAtLeast(1)
-                            ),
-                            filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium
-                        )
-                        // The film's colour, quieted. The two ends of the
-                        // screen go to black over a long run of stops, so the
-                        // colour bleeds in instead of starting at an edge.
-                        drawRect(Color.Black.copy(alpha = 0.34f))
-                        drawRect(
-                            Brush.verticalGradient(
-                                0f to Color.Black.copy(alpha = 0.96f),
-                                0.10f to Color.Black.copy(alpha = 0.72f),
-                                0.20f to Color.Black.copy(alpha = 0.40f),
-                                0.30f to Color.Black.copy(alpha = 0.16f),
-                                0.42f to Color.Transparent,
-                                0.58f to Color.Transparent,
-                                0.70f to Color.Black.copy(alpha = 0.16f),
-                                0.80f to Color.Black.copy(alpha = 0.40f),
-                                0.90f to Color.Black.copy(alpha = 0.72f),
-                                1f to Color.Black.copy(alpha = 0.96f)
-                            )
-                        )
-                    }
-                }
         ) {
+            // The film's colour behind the picture, the two ends of the screen
+            // going to black over a long run of stops so it bleeds in.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .onGloballyPositioned { groundCoords = it }
+                    .drawBehind {
+                        val frame = enlargedBackdrop
+                        if (frame != null && pictureTop >= 0f) {
+                            drawFilmGround(frame, pictureTop, pictureHeight)
+                            drawRect(Color.Black.copy(alpha = 0.30f))
+                            drawRect(
+                                Brush.verticalGradient(
+                                    0f to Color.Black.copy(alpha = 0.94f),
+                                    0.10f to Color.Black.copy(alpha = 0.70f),
+                                    0.20f to Color.Black.copy(alpha = 0.38f),
+                                    0.30f to Color.Black.copy(alpha = 0.14f),
+                                    0.42f to Color.Transparent,
+                                    0.58f to Color.Transparent,
+                                    0.70f to Color.Black.copy(alpha = 0.14f),
+                                    0.80f to Color.Black.copy(alpha = 0.38f),
+                                    0.90f to Color.Black.copy(alpha = 0.70f),
+                                    1f to Color.Black.copy(alpha = 0.94f)
+                                )
+                            )
+                        }
+                    }
+            )
             val pageTall = maxHeight > maxWidth
             val pictureW = maxWidth
             val pictureH = (pictureW / if (videoAspect > 0f) videoAspect else 16f / 9f)
@@ -163,6 +171,7 @@ fun ContentPage(
                     .align(Alignment.Center)
                     .fillMaxWidth()
                     .height(pictureH)
+                    .then(picturePlacement)
                     .graphicsLayer {
                         translationY = dragY * 0.45f
                         val shrink = (kotlin.math.abs(dragY) / 1400f).coerceIn(0f, 0.35f)
@@ -327,32 +336,29 @@ fun ContentPage(
         Modifier
             .fillMaxSize()
             .background(Zv.Night)
-            .drawBehind {
-                val frame = enlargedBackdrop
-                if (frame != null) {
-                    drawImage(
-                        image = frame,
-                        dstSize = androidx.compose.ui.unit.IntSize(
-                            size.width.toInt().coerceAtLeast(1),
-                            size.height.toInt().coerceAtLeast(1)
-                        ),
-                        filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium
-                    )
-                    drawRect(
-                        // From the status bar down to the row of things to
-                        // watch: the film's colour, lightened at the top so it
-                        // reads behind the bar, then the page's own ground.
-                        Brush.verticalGradient(
-                            0f to Color.Black.copy(alpha = 0.08f),
-                            0.20f to Color.Black.copy(alpha = 0.26f),
-                            0.34f to Color.Black.copy(alpha = 0.55f),
-                            0.46f to Zv.Night,
-                            1f to Zv.Night
-                        )
-                    )
-                }
-            }
     ) {
+        // From the status bar down to the row of things to watch: the film's
+        // colour, quietened a little at the top, then the page's own ground.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .onGloballyPositioned { groundCoords = it }
+                .drawBehind {
+                    val frame = enlargedBackdrop
+                    if (frame != null && pictureTop >= 0f) {
+                        drawFilmGround(frame, pictureTop, pictureHeight)
+                        drawRect(
+                            Brush.verticalGradient(
+                                0f to Color.Black.copy(alpha = 0.06f),
+                                0.20f to Color.Black.copy(alpha = 0.22f),
+                                0.34f to Color.Black.copy(alpha = 0.52f),
+                                0.46f to Zv.Night,
+                                1f to Zv.Night
+                            )
+                        )
+                    }
+                }
+        )
         val barInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val sidePad = 0.dp
         val topPad = if (pinned) 0.dp else 10.dp
@@ -513,6 +519,7 @@ fun ContentPage(
                         .align(Alignment.Center)
                         .fillMaxWidth()
                         .height(pictureH)
+                        .then(picturePlacement)
                         .then(
                             if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) Modifier.onSizeChanged {
                                 android.util.Log.i("ZovyraCI", "pictureBox=" + it.height)
@@ -694,4 +701,33 @@ private fun Pill(label: String, onClick: () -> Unit = {}) {
     ) {
         Text(label, color = Zv.Text, fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
+}
+
+/**
+ * The film's own frame, laid down behind the picture and clamped at its edges:
+ * the bitmap is scaled onto the picture's exact rectangle, so the colour above
+ * and below the picture continues the picture's own top and bottom rows. No
+ * seam, no slab, nothing drawn over the video.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFilmGround(
+    frame: ImageBitmap,
+    rectTop: Float,
+    rectHeight: Float
+) {
+    val source = frame.asAndroidBitmap()
+    if (source.width <= 0 || source.height <= 0 || rectHeight <= 0f) return
+    val shader = android.graphics.BitmapShader(
+        source,
+        android.graphics.Shader.TileMode.CLAMP,
+        android.graphics.Shader.TileMode.CLAMP
+    )
+    val matrix = android.graphics.Matrix()
+    matrix.setScale(size.width / source.width, rectHeight / source.height)
+    matrix.postTranslate(0f, rectTop)
+    shader.setLocalMatrix(matrix)
+    val paint = android.graphics.Paint().apply {
+        this.shader = shader
+        isFilterBitmap = true
+    }
+    drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, paint)
 }
