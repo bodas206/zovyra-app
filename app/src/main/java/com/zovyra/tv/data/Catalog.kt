@@ -27,7 +27,9 @@ object Catalog {
     suspend fun open(source: String, url: String): Work? = withContext(Dispatchers.IO) {
         val provider = providerOf(source) ?: return@withContext null
         val row = TitleRow(title = "", url = url, source = source, kind = Work.Kind.SERIES)
-        runCatching { provider.detail(row) }.getOrNull()
+        // The rows are what tells the rest of the app which source to ask for
+        // episodes: a work with no rows is a work with no episodes.
+        runCatching { provider.detail(row).copy(rows = listOf(row)) }.getOrNull()
     }
 
     /** One source's episodes for a series, for the check that runs in the background. */
