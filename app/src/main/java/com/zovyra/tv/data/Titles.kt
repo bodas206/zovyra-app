@@ -47,7 +47,19 @@ object Titles {
         return t.split(' ').filter { it.isNotBlank() && it !in NOISE }
     }
 
-    private val TYPE_WORDS = Regex("(?<![\\p{L}])(فيلم|مسلسل|مسلسلات|برنامج|انمي|أنمي|فيلم انمي)(?![\\p{L}])")
+    private val TYPE_WORDS = Regex(
+        "(?<![\\p{L}])(فيلم|مسلسل|مسلسلات|برنامج|انمي|أنمي|مشاهدة|تحميل)(?![\\p{L}])"
+    )
+
+    /**
+     * What a listing adds after the name: «مترجم», «مدبلج», a quality tag. They
+     * describe the row, and left in place they push the name into a second line
+     * and the year off the card entirely.
+     */
+    private val TRAILING_NOISE = Regex(
+        "(?i)\\s+(مترجم|مترجمة|مدبلج|مدبلجة|كامل|كاملة|حصريا|حصرياً|اون لاين|" +
+            "online|hd|fhd|uhd|1080p|720p|2160p|web-dl|webdl|bluray|amzn)\\s*$"
+    )
 
     private val TRAILING_YEAR = Regex("\\s*[(\\[]?(19\\d{2}|20\\d{2})[)\\]]?\\s*$")
 
@@ -65,11 +77,20 @@ object Titles {
      */
     fun display(title: String): String {
         var t = TYPE_WORDS.replace(title.trim(), " ")
-        val withoutYear = TRAILING_YEAR.replace(t, " ")
-        // «Blade Runner 2049» is a name, not a release year with a name in
-        // front of it: a year only leaves when a name is left behind.
-        val words = withoutYear.trim().split(' ').filter { it.isNotBlank() }
-        if (words.size >= 2) t = withoutYear
+        while (true) {
+            val trimmed = TRAILING_NOISE.replace(t, "")
+            if (trimmed == t) break
+            t = trimmed
+        }
+        // A year only leaves when it reads as a release year and a name is
+        // left behind: «Blade Runner 2049» keeps its own number.
+        val thisYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+        TRAILING_YEAR.find(t)?.let { m ->
+            val year = m.groupValues[1].toIntOrNull() ?: 0
+            val withoutYear = t.removeRange(m.range.first, m.range.last + 1)
+            val words = withoutYear.trim().split(' ').filter { it.isNotBlank() }
+            if (year in 1900..(thisYear + 1) && words.size >= 2) t = withoutYear
+        }
         t = Regex("\\s+").replace(t, " ").trim()
         t = t.trim(' ', '-', ':', '·', '|', ',', '.')
         return t.ifBlank { title.trim() }
