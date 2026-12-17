@@ -107,6 +107,16 @@ jobs:
             adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e demo "love" --ez autoopen true
             sleep 35
             adb exec-out screencap -p > screens/04-player.png
+            # The same page with the controls brought back by a tap, then
+            # paused: a pause must keep them on screen.
+            adb shell input tap 540 320
+            sleep 1
+            adb exec-out screencap -p > screens/04b-player-controls.png
+            adb shell input tap 540 320
+            sleep 4
+            adb exec-out screencap -p > screens/13-paused.png
+            adb shell input tap 540 320
+            sleep 1
 
             # The gestures, with real fingers on the glass rather than a launch
             # flag: pull up on the picture for the wide player, pull down to

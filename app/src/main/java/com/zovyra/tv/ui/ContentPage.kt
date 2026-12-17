@@ -524,6 +524,12 @@ fun ContentPage(
                                 onDragCancel = { dragY = 0f }
                             ) { _, amount -> dragY += amount.y }
                         }
+                        .clickable(
+                            indication = null,
+                            interactionSource = remember {
+                                androidx.compose.foundation.interaction.MutableInteractionSource()
+                            }
+                        ) { controls = !controls }
                         .graphicsLayer { translationY = dragY * 0.5f }
                         .then(
                             if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) Modifier.onSizeChanged {
@@ -540,7 +546,10 @@ fun ContentPage(
                 ) {
                 video()
 
-                val shown = !pinned || controls
+                // His rule, both players: while it plays the controls go after
+                // two seconds and only the picture and the thin line stay; a tap
+                // brings them back, and a pause keeps them.
+                val shown = controls
 
 
                 // The glyph alone: no circle, no plate, nothing behind it.
