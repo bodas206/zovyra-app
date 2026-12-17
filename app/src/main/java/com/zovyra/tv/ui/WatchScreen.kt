@@ -209,10 +209,13 @@ fun WatchScreen(
     // surface that is already showing it: no second download, no guessing at a
     // timestamp, and the colour at the picture's edge is the picture's own edge
     // because it is the same pixels. Refreshed as the film moves.
-    LaunchedEffect(player) {
+    LaunchedEffect(player, expanded) {
         var ticks = 0
+        // Enlarged, the ground is most of what he sees, so it keeps up with the
+        // film; on the page it is a quiet tint and a slower read is enough.
+        val period = if (expanded) 1_200L else 4_000L
         while (true) {
-            kotlinx.coroutines.delay(1_200)
+            kotlinx.coroutines.delay(period)
             val surface = videoView ?: continue
             val frame = try {
                 surface.getBitmap(48, 27)

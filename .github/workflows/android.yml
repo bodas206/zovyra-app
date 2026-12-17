@@ -112,9 +112,15 @@ jobs:
             adb shell input tap 540 320
             sleep 1
             adb exec-out screencap -p > screens/04b-player-controls.png
+            # Bring the controls back, then hit the glyph straight away so the
+            # tap lands on play/pause and not on the two-second fade.
+            adb shell input tap 540 320
+            sleep 1
             adb shell input tap 540 320
             sleep 4
             adb exec-out screencap -p > screens/13-paused.png
+            adb shell input tap 540 320
+            sleep 1
             adb shell input tap 540 320
             sleep 1
 
