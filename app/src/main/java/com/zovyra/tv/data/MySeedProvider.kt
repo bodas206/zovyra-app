@@ -25,11 +25,14 @@ class MySeedProvider : Provider {
         val html = Http.get(row.url, referer = "$base/")
         val doc = Jsoup.parse(html, row.url)
         val poster = doc.selectFirst("meta[property=og:image]")?.attr("content").orEmpty()
+        val raw = doc.selectFirst("h1")?.text()?.ifBlank { null } ?: row.title
         return Work(
             id = row.url,
-            title = doc.selectFirst("h1")?.text()?.ifBlank { null } ?: row.title,
-            year = Titles.yearOf(row.title),
-            kind = Work.Kind.MOVIE,
+            // The name the card and the page show is the work's own name: the
+            // source's «مسلسل الموسم الأول الحلقة 7 … مترجمة» is not a name.
+            title = Titles.display(raw),
+            year = Titles.yearOf(raw),
+            kind = Titles.kindOf(raw, row.url),
             poster = poster,
             pageUrl = row.url
         )

@@ -96,6 +96,25 @@ object Titles {
         return t.ifBlank { title.trim() }
     }
 
+    /**
+     * Whether the source's own words say film or series. Nothing is guessed from
+     * a URL when the title itself says it, and a title that says neither stays
+     * unknown rather than being forced into the wrong one: a film labelled a
+     * series is a lie the viewer sees.
+     */
+    fun kindOf(title: String, url: String = ""): Work.Kind {
+        val folded = fold(title)
+        return when {
+            folded.contains("مسلسل") || folded.contains("series") ||
+                folded.contains("season") || folded.contains("موسم") -> Work.Kind.SERIES
+            folded.contains("فيلم") || folded.contains("film") ||
+                folded.contains("movie") -> Work.Kind.MOVIE
+            url.contains("/series/") || url.contains("/episode/") -> Work.Kind.SERIES
+            url.contains("/movie/") || url.contains("/film/") -> Work.Kind.MOVIE
+            else -> Work.Kind.UNKNOWN
+        }
+    }
+
     /** The Latin words of a title: the original name, when the page kept it. */
     fun latinWords(title: String): List<String> =
         words(title).filter { w -> w.length >= 3 && w.all { c -> c.code < 128 } }

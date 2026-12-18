@@ -44,9 +44,9 @@ class AkwamProvider : Provider {
         val title = doc.selectFirst("h1")?.text()?.trim().orEmpty().ifBlank { row.title }
         return Work(
             id = row.url,
-            title = title,
+            title = Titles.display(title),
             year = row.year.ifBlank { yearOf(doc) ?: Titles.yearOf(title) },
-            kind = if (row.kind == Work.Kind.UNKNOWN) kindOf(row.url) else row.kind,
+            kind = Titles.kindOf(title, row.url),
             poster = doc.selectFirst("meta[property=og:image]")?.attr("content").orEmpty()
                 .ifBlank { row.poster },
             pageUrl = row.url

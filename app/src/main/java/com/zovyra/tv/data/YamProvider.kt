@@ -42,9 +42,9 @@ class YamProvider : Provider {
             .ifBlank { row.poster }
         return Work(
             id = row.url,
-            title = title,
+            title = Titles.display(title),
             year = row.year.ifBlank { Titles.yearOf(title) },
-            kind = if (row.kind == Work.Kind.UNKNOWN) kindOf(row.url, title) else row.kind,
+            kind = Titles.kindOf(title, row.url),
             poster = poster,
             pageUrl = row.url
         )
