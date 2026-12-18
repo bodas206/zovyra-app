@@ -16,7 +16,10 @@ import kotlinx.coroutines.withContext
  */
 object Catalog {
 
-    private val providers: List<Provider> = listOf(MySeedProvider(), AkwamProvider(), DramaCafeProvider())
+    // Order is the fallback order: the primary first, and akwam behind it, so a
+    // source that answers nothing is simply not there.
+    private val providers: List<Provider> =
+        listOf(YamProvider(), MySeedProvider(), AkwamProvider(), DramaCafeProvider())
 
     private fun providerOf(id: String): Provider? = providers.firstOrNull { it.id == id }
 
@@ -97,7 +100,12 @@ object Catalog {
                 async {
                     val label = ('A' + index)
                     try {
-                        val rows = provider.search(query)
+                        // No single source may hold the screen: one that is
+                        // slow or answering a challenge is dropped from this
+                        // search and the others still arrive at once.
+                        val rows = kotlinx.coroutines.withTimeoutOrNull(6_000L) {
+                            provider.search(query)
+                        } ?: emptyList()
                         Triple(label, rows, null as String?)
                     } catch (t: Throwable) {
                         Triple(label, emptyList<TitleRow>(), "$label ${t::class.java.simpleName}: ${t.message}")

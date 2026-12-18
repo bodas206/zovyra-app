@@ -10,4 +10,8 @@ import android.content.Context
 object AppCtx {
     @Volatile
     var context: Context? = null
+
+    /** The live screen, for the hidden page that has to sit in a real window. */
+    @Volatile
+    var activity: android.app.Activity? = null
 }

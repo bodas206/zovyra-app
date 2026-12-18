@@ -143,6 +143,18 @@ jobs:
             adb exec-out screencap -p > screens/26-provider-akwam-quality.png
             adb shell am force-stop com.zovyra.beta
 
+            # The primary source, which answers a plain request with a browser
+            # challenge: the hidden page runs it and the app reads the result.
+            adb shell am force-stop com.zovyra.beta
+            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e provider "yam" -e demo "love"
+            sleep 60
+            adb exec-out screencap -p > screens/27-provider-yam.png
+            adb shell am force-stop com.zovyra.beta
+            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e provider "yam" -e demo "love" --ez quality true
+            sleep 60
+            adb exec-out screencap -p > screens/28-provider-yam-quality.png
+            adb shell am force-stop com.zovyra.beta
+
             # The bell: a series whose newest episode went up today, opened on
             # its own page so the mark can be photographed at all.
             adb shell pm grant com.zovyra.beta android.permission.POST_NOTIFICATIONS || true
