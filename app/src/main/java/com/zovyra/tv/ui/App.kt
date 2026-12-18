@@ -36,7 +36,11 @@ fun App(
     demoWatchUrl: String = "",
     demoWatchSource: String = "",
     /** CI only: follow the series and run the episode check, to see what it says. */
-    demoBellProbe: Boolean = false
+    demoBellProbe: Boolean = false,
+    /** CI only: prove one named source on its own, by opening its first result. */
+    demoProvider: String = "",
+    /** CI only: open the quality sheet as soon as a film is up. */
+    demoQuality: Boolean = false
 ) {
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
     var query by remember { mutableStateOf("") }
@@ -219,6 +223,17 @@ fun App(
             diagnostic = streams.errors.joinToString(" · ")
             screen = Screen.Watch(work, streams.candidates, display, allEpisodes, 0)
         }
+    }
+
+    // A CI run can prove one source on its own: search that source, open its
+    // first result, and say in the log what it found and what it can play.
+    androidx.compose.runtime.LaunchedEffect(demoProvider) {
+        if (demoProvider.isBlank()) return@LaunchedEffect
+        val rows = Catalog.searchOne(demoProvider, demoQuery ?: "love")
+        android.util.Log.i("ZovyraCI", "provider=" + demoProvider + " rows=" + rows.size)
+        val first = rows.firstOrNull() ?: return@LaunchedEffect
+        val work = Catalog.open(demoProvider, first.url) ?: return@LaunchedEffect
+        open(work)
     }
 
     // A CI run can open one work's own page directly: a series page is only
@@ -474,6 +489,7 @@ fun App(
             startPinned = demoPinned,
             testDownloadUrl = testDownloadUrl,
             bellProbe = demoBellProbe,
+            qualityProbe = demoQuality,
             onViewDownloads = { screen = Screen.Downloads },
             onBack = { screen = watchBack },
             onSelectEpisode = { episode ->

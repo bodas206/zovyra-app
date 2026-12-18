@@ -70,6 +70,7 @@ fun WatchScreen(
     onRetry: () -> Unit = {},
     autoDownload: Boolean = false,
     bellProbe: Boolean = false,
+    qualityProbe: Boolean = false,
     onViewDownloads: () -> Unit = {},
     testDownloadUrl: String = "",
     startPinned: Boolean = false,
@@ -131,6 +132,14 @@ fun WatchScreen(
     var downloadProgress by remember { mutableStateOf(0f) }
 
     var pendingDownload by remember { mutableStateOf(false) }
+    // Which of the streams is playing, so the quality list can show the choice.
+    var playingIndex by remember { mutableStateOf(0) }
+    // CI only: the quality sheet opens on its own, so the list can be seen.
+    androidx.compose.runtime.LaunchedEffect(streams.size) {
+        if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS && qualityProbe && streams.isNotEmpty()) {
+            showSettings = true
+        }
+    }
 
     fun startDownload() {
         streams.firstOrNull()?.let { candidate ->
@@ -646,12 +655,52 @@ fun WatchScreen(
                 title = { androidx.compose.material3.Text("إعدادات التشغيل", color = com.zovyra.tv.ui.theme.Zv.Text) },
                 text = {
                     androidx.compose.foundation.layout.Column {
+                        // Every quality this work actually has, to pick from:
+                        // the list is read from the streams themselves, so it
+                        // says what is there and nothing that is not.
+                        val labels = streams.mapIndexed { index, candidate ->
+                            index to candidate.quality.ifBlank { "تلقائي" }
+                        }.distinctBy { it.second }
                         androidx.compose.material3.Text(
-                            "الجودة: " + (streams.firstOrNull()?.quality?.ifBlank { "تلقائي" } ?: "تلقائي"),
+                            "الجودة",
                             color = com.zovyra.tv.ui.theme.Zv.Muted,
                             fontSize = 13.sp,
                             modifier = Modifier.padding(vertical = 6.dp)
                         )
+                        androidx.compose.foundation.layout.Row(
+                            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+                        ) {
+                            for ((index, label) in labels) {
+                                val chosen = index == playingIndex
+                                androidx.compose.material3.Text(
+                                    label,
+                                    color = if (chosen) com.zovyra.tv.ui.theme.Zv.Purple else com.zovyra.tv.ui.theme.Zv.Text,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (chosen) androidx.compose.ui.text.font.FontWeight.Black
+                                    else androidx.compose.ui.text.font.FontWeight.Normal,
+                                    modifier = Modifier
+                                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                                        .background(com.zovyra.tv.ui.theme.Zv.Surface)
+                                        .clickable {
+                                            val at = player.currentPosition
+                                            playingIndex = index
+                                            playAt(index)
+                                            if (at > 0) player.seekTo(at)
+                                            showSettings = false
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                        if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS) {
+                            androidx.compose.runtime.LaunchedEffect(streams.size) {
+                                android.util.Log.i(
+                                    "ZovyraCI",
+                                    "qualities=" + labels.joinToString(",") { it.second } +
+                                        " candidates=" + streams.size
+                                )
+                            }
+                        }
                         androidx.compose.material3.Text(
                             "السرعة: " + speed + "x",
                             color = com.zovyra.tv.ui.theme.Zv.Muted,
@@ -668,12 +717,6 @@ fun WatchScreen(
                                     player.setPlaybackSpeed(speed)
                                 }
                                 .padding(vertical = 6.dp)
-                        )
-                        androidx.compose.material3.Text(
-                            "الترجمة: مقفولة",
-                            color = com.zovyra.tv.ui.theme.Zv.Muted,
-                            fontSize = 13.sp,
-                            modifier = Modifier.padding(vertical = 6.dp)
                         )
                     }
                 },

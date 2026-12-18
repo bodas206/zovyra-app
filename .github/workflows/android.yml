@@ -123,6 +123,26 @@ jobs:
             adb exec-out screencap -p > screens/20-card-name.png
             adb shell am force-stop com.zovyra.beta
 
+            # Each source proved on its own: its own search, its first result
+            # opened, the picture playing, and the quality list it offers.
+            adb shell am force-stop com.zovyra.beta
+            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e provider "myseed" -e demo "love"
+            sleep 55
+            adb exec-out screencap -p > screens/23-provider-myseed.png
+            adb shell am force-stop com.zovyra.beta
+            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e provider "myseed" -e demo "love" --ez quality true
+            sleep 55
+            adb exec-out screencap -p > screens/24-provider-myseed-quality.png
+            adb shell am force-stop com.zovyra.beta
+            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e provider "akwam" -e demo "love"
+            sleep 55
+            adb exec-out screencap -p > screens/25-provider-akwam.png
+            adb shell am force-stop com.zovyra.beta
+            adb shell am start -n com.zovyra.beta/com.zovyra.tv.MainActivity -e provider "akwam" -e demo "love" --ez quality true
+            sleep 55
+            adb exec-out screencap -p > screens/26-provider-akwam-quality.png
+            adb shell am force-stop com.zovyra.beta
+
             # The bell: a series whose newest episode went up today, opened on
             # its own page so the mark can be photographed at all.
             adb shell pm grant com.zovyra.beta android.permission.POST_NOTIFICATIONS || true

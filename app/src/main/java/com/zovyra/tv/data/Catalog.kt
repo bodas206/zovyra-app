@@ -21,6 +21,15 @@ object Catalog {
     private fun providerOf(id: String): Provider? = providers.firstOrNull { it.id == id }
 
     /**
+     * CI only: one source's own search, so a run can prove each source on its
+     * own instead of proving whichever one the merge happened to surface.
+     */
+    suspend fun searchOne(source: String, query: String): List<TitleRow> = withContext(Dispatchers.IO) {
+        val provider = providerOf(source) ?: return@withContext emptyList()
+        runCatching { provider.search(query) }.getOrNull().orEmpty()
+    }
+
+    /**
      * CI only: the work behind one page, so an emulator run can open a series
      * without searching for it and tapping through results.
      */

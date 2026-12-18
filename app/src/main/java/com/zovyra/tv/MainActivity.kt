@@ -62,6 +62,10 @@ class MainActivity : ComponentActivity() {
                         intent?.getStringExtra("watchurl") ?: "" else ""
                     val demoWatchSource = if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS)
                         intent?.getStringExtra("watchsource") ?: "" else ""
+                    val demoProvider = if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS)
+                        intent?.getStringExtra("provider") ?: "" else ""
+                    val demoQuality = if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS)
+                        intent?.getBooleanExtra("quality", false) ?: false else false
                     val demoBellProbe = if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS)
                         intent?.getBooleanExtra("bellprobe", false) ?: false else false
                     val autoDownload = if (com.zovyra.tv.BuildConfig.CI_DIAGNOSTICS)
@@ -79,7 +83,9 @@ class MainActivity : ComponentActivity() {
                         demoAutoOpen = autoOpen,
                         demoWatchUrl = demoWatchUrl,
                         demoWatchSource = demoWatchSource,
-                        demoBellProbe = demoBellProbe
+                        demoBellProbe = demoBellProbe,
+                        demoProvider = demoProvider,
+                        demoQuality = demoQuality
                     )
                 }
             }
