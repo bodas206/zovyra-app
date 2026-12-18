@@ -85,7 +85,8 @@ class AkwamProvider : Provider {
         val doc = Jsoup.parse(html, work.pageUrl)
         val first = doc.select("a[href*=\"/download/\"]")
             .mapNotNull { it.absUrl("href").ifBlank { it.attr("href") } }
-            .firstOrNull() ?: MP4.find(html)?.value?.let { return listOf(candidate(it)) } ?: return emptyList()
+            .firstOrNull() ?: MP4.find(html)?.value?.let { return listOf(candidate(it, html)) }
+            ?: return emptyList()
 
         // One item in eight needs a second hop, so follow the chain a few times
         // rather than trusting the first page to carry the file.
@@ -94,7 +95,11 @@ class AkwamProvider : Provider {
         repeat(4) {
             val hop = url ?: return@repeat
             val page = runCatching { Http.get(hop, referer = referer) }.getOrNull() ?: return emptyList()
-            MP4.find(page)?.value?.let { found -> return listOf(candidate(found)) }
+            MP4.find(page)?.value?.let { found ->
+                // The quality line lives on the work's own page, not on the
+                // download hop, so both are read.
+                return listOf(candidate(found, html + page))
+            }
             val next: String? = Jsoup.parse(page, hop).select("a[href]")
                 .map { it.absUrl("href").ifBlank { it.attr("href") } }
                 .firstOrNull { it.contains("dl365s") || it.contains("/download/") }
@@ -104,15 +109,29 @@ class AkwamProvider : Provider {
         return emptyList()
     }
 
-    private fun candidate(mp4: String) = StreamCandidate(
+    /**
+     * A stream with the quality the page itself names. The page prints its own
+     * line («الجودة : WEB-DL - 720p»), so the sheet can list something true
+     * rather than calling every file "auto".
+     */
+    private fun candidate(mp4: String, page: String = "") = StreamCandidate(
         url = mp4,
         source = id,
+        quality = qualityOf(page),
         referer = "$base/"
     )
 
+    private fun qualityOf(page: String): String {
+        val line = Regex("""الجودة\s*:?\s*([^<\n]{2,40})""").find(page)?.groupValues?.get(1)
+            ?.trim()?.trim('-', ':', ' ')
+        if (!line.isNullOrBlank()) return line
+        return Regex("""\b(2160p|1080p|720p|480p|360p)\b""").find(page)?.value.orEmpty()
+    }
+
     private fun kindOf(url: String): Work.Kind = when {
-        url.contains("/episode/") || url.contains("/series/") -> Work.Kind.SERIES
-        url.contains("/movie/") -> Work.Kind.MOVIE
+        url.contains("/episode/") -> Work.Kind.SERIES
+        url.contains("/series/") -> Work.Kind.SERIES
+        url.contains("/movie/") || url.contains("/film/") -> Work.Kind.MOVIE
         else -> Work.Kind.UNKNOWN
     }
 
