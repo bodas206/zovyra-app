@@ -142,60 +142,57 @@ fun ContentPage(
     }
 
     if (pinned) {
-        // Player 2: a black screen with a soft purple glow behind a centred
-        // picture, controls over it, straight edges everywhere. Nothing pinned
-        // to the top, nothing rounded, nothing cut.
+        // The enlarged player, built the way the film wants it: the picture is
+        // the surface, edge to edge with square corners, and everything else is
+        // laid over it and fades away together. Landscape fills the screen and
+        // crops what does not fit; portrait keeps the film's own shape under the
+        // status bar. Nothing is drawn around the picture: no band, no inset, no
+        // empty space eating into it.
+        val fade by androidx.compose.animation.core.animateFloatAsState(
+            targetValue = if (controls) 1f else 0f,
+            animationSpec = androidx.compose.animation.core.tween(durationMillis = 180),
+            label = "chrome"
+        )
+        var locked by remember { mutableStateOf(false) }
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
                 .background(Color.Black)
         ) {
-            // The film's colour behind the picture, the two ends of the screen
-            // going to black over a long run of stops so it bleeds in.
+            // The film's own colour behind everything, flat and even, the same
+            // hint at the top of the screen as at the bottom.
             Box(
                 Modifier
                     .fillMaxSize()
                     .onGloballyPositioned { groundCoords = it }
                     .drawBehind {
-                        // One flat tint of the film's own average colour, and
-                        // black leading: an even hint, the same at the top of
-                        // the screen as at the bottom. A smear of the frame
-                        // read as a fault, not as depth.
                         val tint = enlargedTint
-                        if (tint != null) {
-                            drawRect(tint.copy(alpha = 0.13f))
-                        }
+                        if (tint != null) drawRect(tint.copy(alpha = 0.13f))
                     }
             )
             val aspect = if (videoAspect > 0f) videoAspect else 16f / 9f
-            // Landscape leaves a strip above and below for the controls, so
-            // nothing has to be drawn on the film.
-            val pictureH = (maxWidth / aspect)
-                .coerceAtMost(if (wide) maxHeight else maxHeight * 0.86f)
-            val pictureW = pictureH * aspect
+            val screenAspect = maxWidth.value / maxHeight.value.coerceAtLeast(1f)
+            // Landscape is the screen. Portrait is the film's own shape, full
+            // width, and the page's chrome below it never intrudes on it.
+            val pictureH = if (wide) maxHeight else (maxWidth / aspect).coerceAtMost(maxHeight)
             Box(
                 Modifier
-                    .align(Alignment.Center)
-                    .width(pictureW)
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
                     .height(pictureH)
                     .then(picturePlacement)
                     .graphicsLayer {
-                        translationY = dragY * 0.45f
-                        val shrink = (kotlin.math.abs(dragY) / 1400f).coerceIn(0f, 0.35f)
-                        // Landscape fills the screen: a film wider than the
-                        // screen is scaled until it covers it, so there is no
-                        // band above or below it.
-                        val screenAspect = maxWidth.value / maxHeight.value.coerceAtLeast(1f)
+                        // Landscape crops rather than letterboxes: the film
+                        // covers the screen instead of sitting in a box on it.
                         val cover = if (wide && aspect > screenAspect) aspect / screenAspect else 1f
-                        scaleX = (1f - shrink) * cover
-                        scaleY = (1f - shrink) * cover
+                        translationY = if (wide) 0f else dragY * 0.45f
+                        scaleX = cover
+                        scaleY = cover
                     }
                     .pointerInput(Unit) {
                         detectDragGestures(
                             onDragStart = { dragY = 0f },
                             onDragEnd = {
-                                // Down inside the tall player goes back to the
-                                // page it came from.
                                 if (dragY > 120f) onMinimize()
                                 dragY = 0f
                             },
@@ -207,121 +204,143 @@ fun ContentPage(
                         interactionSource = remember {
                             androidx.compose.foundation.interaction.MutableInteractionSource()
                         }
-                    ) { controls = !controls }
+                    ) {
+                        // A locked picture takes no taps: the lock is the only
+                        // thing that answers until it is unlocked.
+                        if (locked) {
+                            locked = false
+                            controls = true
+                        } else {
+                            controls = !controls
+                        }
+                    }
             ) {
                 video()
-                // Paused or with the controls up, the picture is dimmed the way
-                // YouTube does it, so the controls read against any film.
-                if (controls) {
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .background(
-                                Color.Black.copy(alpha = if (playing) 0.16f else 0.52f)
-                            )
-                    )
-                }
-            }
-
-            // Everything the tall player carries sits in a strip under the
-            // status bar, outside the picture: the settings, the download and
-            // the add on the right, the down arrow on the left, the title at the
-            // reading edge under them. Nothing is drawn on the film.
-            if (controls) {
-                Column(
+                // One scrim over the whole picture, darker at the two edges:
+                // the title, the times and the icons stay readable over a
+                // bright frame without dimming the film in the middle.
+                Box(
                     Modifier
                         .fillMaxSize()
-                        .statusBarsPadding()
+                        .graphicsLayer { alpha = if (locked) 0.45f else fade }
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Color.Black.copy(alpha = 0.55f),
+                                0.28f to Color.Black.copy(alpha = 0.08f),
+                                0.62f to Color.Black.copy(alpha = 0.10f),
+                                1f to Color.Black.copy(alpha = 0.62f)
+                            )
+                        )
+                )
+            }
+            // The dim behind a paused picture, under the chrome so the controls
+            // still take their taps, so a still frame does not read as playing.
+            if (!playing) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(pictureH)
+                        .background(Color.Black.copy(alpha = 0.20f))
+                )
+            }
+            // The chrome, over the picture and moving as one: title, lock,
+            // actions and the seek bar appear and go together.
+            if (fade > 0.01f) {
+                Column(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(pictureH)
+                        .graphicsLayer { alpha = fade }
                 ) {
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = if (wide) 2.dp else 8.dp),
+                            .statusBarsPadding()
+                            .padding(start = 12.dp, end = 20.dp, top = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Minimise sits at the start, which in Arabic is the
-                        // right edge, the way YouTube mirrors its own chrome.
-                        Text(
-                            "\u2304",
-                            color = Color.White.copy(alpha = 0.94f),
-                            fontSize = 24.sp,
-                            modifier = Modifier
-                                .clickable { onMinimize() }
-                                .padding(6.dp)
-                        )
-                        if (wide) {
-                            Spacer(Modifier.size(10.dp))
-                            Text(
-                                title,
-                                color = Color.White.copy(alpha = 0.94f),
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Black,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
+                        // The lock, at the top where YouTube keeps it, never
+                        // over the middle of the film.
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(20.dp))
+                                .clickable {
+                                    locked = !locked
+                                    controls = true
+                                }
+                                .padding(8.dp)
+                        ) {
+                            LockGlyph(locked = locked)
                         }
+                        Spacer(Modifier.size(6.dp))
+                        if (!locked) GearGlyph { onSettings() }
                         Spacer(Modifier.weight(1f))
-                        GearGlyph { onSettings() }
+                        if (!locked) Text(
+                            title,
+                            color = Color.White,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Black,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.weight(4f)
+                        )
                     }
-                    if (!wide) Text(
-                        title,
-                        color = Color.White.copy(alpha = 0.94f),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Black,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 2.dp)
-                    )
                     Spacer(Modifier.weight(1f))
-                    // The three things the player can do, together at the
-                    // reading edge above the seek bar: download, share, save.
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(start = 14.dp, end = 14.dp, bottom = 44.dp),
-                        // Start, not End: in a right-to-left layout Start is
-                        // the right edge, which is where the reading starts.
-                        horizontalArrangement = Arrangement.Start,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // One capsule holds the three, so they read as a group
-                        // over any frame, dark or bright.
+                    if (!locked) {
+                        // One row of everything the player can do, inset from
+                        // the screen edge rather than running into the corner.
                         Row(
                             Modifier
-                                .clip(RoundedCornerShape(26.dp))
-                                .background(Color.Black.copy(alpha = 0.34f))
-                                .padding(horizontal = 6.dp, vertical = 3.dp),
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            TallAction("\u2935") { onDownload() }
-                            TallAction("\u2197") { onShare() }
-                            TallAction(if (saved) "\u2605" else "\uFF0B", if (saved) Zv.Purple else Color.White) {
-                                onSave()
+                            Row(
+                                Modifier
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .background(Color.Black.copy(alpha = 0.34f))
+                                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                TallAction("\u2935") { onDownload() }
+                                TallAction(if (saved) "\u2605" else "\uFF0B", if (saved) Zv.Purple else Color.White) {
+                                    onSave()
+                                }
+                                TallAction("\u2197") { onShare() }
+                            }
+                            // Shrinking is his: the button that does it sits at
+                            // the far end of the row, clear of the corner.
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .background(Color.Black.copy(alpha = 0.34f))
+                                    .clickable { onMinimize() }
+                                    .padding(horizontal = 12.dp, vertical = 9.dp)
+                            ) {
+                                Text(
+                                    "\u2199",
+                                    color = Color.White,
+                                    fontSize = 15.sp
+                                )
                             }
                         }
                     }
+                    // The seek bar belongs to the picture's bottom edge: full
+                    // width of the film, sitting on it, not floating below it.
+                    PlayerScrub(
+                        progress = progress,
+                        elapsed = elapsed,
+                        total = total,
+                        paused = !playing,
+                        showTimes = true,
+                        buffered = buffered
+                    )
                 }
-            }
-            // The seek bar belongs to the screen, not to the picture: full
-            // width on the very bottom edge, with its one small time string.
-            Column(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-            ) {
-                PlayerScrub(
-                    progress = progress,
-                    elapsed = elapsed,
-                    total = total,
-                    paused = !playing,
-                    showTimes = controls,
-                    buffered = buffered
-                )
             }
         }
         return
@@ -901,5 +920,42 @@ private fun EpisodeTile(number: Int, current: Boolean, onClick: () -> Unit) {
             fontSize = 13.sp,
             fontWeight = if (current) FontWeight.Black else FontWeight.Medium
         )
+    }
+}
+
+
+/** A small padlock, drawn: shut when the picture is locked, open when it is not. */
+@Composable
+private fun LockGlyph(locked: Boolean, size: androidx.compose.ui.unit.Dp = 18.dp) {
+    androidx.compose.foundation.Canvas(Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val tint = Color.White.copy(alpha = 0.95f)
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(
+            width = w * 0.11f,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round
+        )
+        // The body.
+        drawRoundRect(
+            color = tint,
+            topLeft = androidx.compose.ui.geometry.Offset(w * 0.16f, h * 0.46f),
+            size = androidx.compose.ui.geometry.Size(w * 0.68f, h * 0.46f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.12f),
+            style = androidx.compose.ui.graphics.drawscope.Fill
+        )
+        // The shackle: closed it meets the body, open it leans away.
+        val path = androidx.compose.ui.graphics.Path().apply {
+            if (locked) {
+                moveTo(w * 0.30f, h * 0.46f)
+                lineTo(w * 0.30f, h * 0.30f)
+                cubicTo(w * 0.30f, h * 0.10f, w * 0.70f, h * 0.10f, w * 0.70f, h * 0.30f)
+                lineTo(w * 0.70f, h * 0.46f)
+            } else {
+                moveTo(w * 0.34f, h * 0.46f)
+                lineTo(w * 0.34f, h * 0.28f)
+                cubicTo(w * 0.34f, h * 0.08f, w * 0.74f, h * 0.06f, w * 0.80f, h * 0.24f)
+            }
+        }
+        drawPath(path, tint, style = stroke)
     }
 }
