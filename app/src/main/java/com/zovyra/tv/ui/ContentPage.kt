@@ -89,6 +89,10 @@ fun ContentPage(
     pinned: Boolean = false,
     backdrop: ImageBitmap? = null,
     enlargedTint: Color? = null,
+    /** The film's own colours fill the space around the picture. */
+    ambient: Boolean = true,
+    /** And a soft glow of the same colours sits around its edge. */
+    ambientGlow: Boolean = true,
     videoAspect: Float = 16f / 9f,
     meta: String = "",
     episodes: List<com.zovyra.tv.data.EpisodeRef> = emptyList(),
@@ -158,6 +162,22 @@ fun ContentPage(
             Modifier
                 .fillMaxSize()
                 .background(Color.Black)
+                // A tap anywhere brings the chrome or takes it away, including
+                // on the ground under the picture, so the screen never becomes
+                // a dead surface.
+                .clickable(
+                    indication = null,
+                    interactionSource = remember {
+                        androidx.compose.foundation.interaction.MutableInteractionSource()
+                    }
+                ) {
+                    if (locked) {
+                        locked = false
+                        controls = true
+                    } else {
+                        controls = !controls
+                    }
+                }
         ) {
             // The film's own colour behind everything, flat and even, the same
             // hint at the top of the screen as at the bottom.
@@ -172,9 +192,55 @@ fun ContentPage(
             )
             val aspect = if (videoAspect > 0f) videoAspect else 16f / 9f
             val screenAspect = maxWidth.value / maxHeight.value.coerceAtLeast(1f)
+            // Ambient mode: the film's own colours, blurred and stretched, fill
+            // everything around the picture instead of black. Taken from the
+            // frame the player already holds, so nothing new is decoded.
+            if (ambient) {
+                backdrop?.let { frame ->
+                    Image(
+                        bitmap = frame,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { alpha = 0.55f }
+                            .blur(48.dp)
+                    )
+                }
+            }
             // Landscape is the screen. Portrait is the film's own shape, full
             // width, and the page's chrome below it never intrudes on it.
             val pictureH = if (wide) maxHeight else (maxWidth / aspect).coerceAtMost(maxHeight)
+            // The glow: the same colours, blurred, reaching a little past the
+            // picture on every side and fading out, so the film sits in its own
+            // light rather than on a hard edge.
+            if (ambientGlow) {
+                backdrop?.let { frame ->
+                    Box(
+                        Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .height(pictureH)
+                            .drawBehind {
+                                val reach = 40.dp.toPx()
+                                drawImage(
+                                    image = frame,
+                                    dstOffset = androidx.compose.ui.unit.IntOffset(
+                                        -reach.toInt(), -reach.toInt()
+                                    ),
+                                    dstSize = androidx.compose.ui.unit.IntSize(
+                                        (size.width + reach * 2).toInt(),
+                                        (size.height + reach * 2).toInt()
+                                    ),
+                                    alpha = 0.35f,
+                                    filterQuality = androidx.compose.ui.graphics.FilterQuality.Low
+                                )
+                            }
+                            .blur(28.dp)
+                            .graphicsLayer { alpha = 0.45f }
+                    )
+                }
+            }
             Box(
                 Modifier
                     .align(Alignment.TopCenter)
@@ -258,11 +324,25 @@ fun ContentPage(
                         Modifier
                             .fillMaxWidth()
                             .statusBarsPadding()
-                            .padding(start = 12.dp, end = 20.dp, top = 8.dp),
+                            .padding(start = 20.dp, end = 14.dp, top = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // The lock, at the top where YouTube keeps it, never
-                        // over the middle of the film.
+                        // The title first, which in a right-to-left layout is
+                        // the right edge: the same corner in both players, and
+                        // a little larger and further in than before.
+                        if (!locked) Text(
+                            title,
+                            color = Color.White,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Black,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.size(10.dp))
+                        // The lock and the settings, never over the middle of
+                        // the film.
                         Box(
                             Modifier
                                 .clip(RoundedCornerShape(20.dp))
@@ -274,19 +354,7 @@ fun ContentPage(
                         ) {
                             LockGlyph(locked = locked)
                         }
-                        Spacer(Modifier.size(6.dp))
                         if (!locked) GearGlyph { onSettings() }
-                        Spacer(Modifier.weight(1f))
-                        if (!locked) Text(
-                            title,
-                            color = Color.White,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Black,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.End,
-                            modifier = Modifier.weight(4f)
-                        )
                     }
                     Spacer(Modifier.weight(1f))
                     if (!locked) {
